@@ -17,3 +17,14 @@ springdoc:
   paths-to-match: /api/**
   override-with-generic-response: false
   remove-broken-reference-definitions: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
