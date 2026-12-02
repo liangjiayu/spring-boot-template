@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "generate": "NO_PROXY=localhost,127.0.0.1 openapi2ts",
+    "generate": "openapi2ts",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [],

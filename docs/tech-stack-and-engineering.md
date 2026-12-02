@@ -1,0 +1,121 @@
+# 技术选型与工程化建议
+
+本文档面向轻量级、无重型中间件的 Spring Boot 后端基座（Java 21 + Spring Boot 4.1.2 + PostgreSQL），沉淀基础技术栈选型原则与工程化规范，供后续完善模板和扩展业务时参考。
+
+## 一、技术选型
+
+### 总览
+
+| 类别 | 推荐选型 | 状态 | 说明与取舍 |
+| --- | --- | --- | --- |
+| 运行时与框架 | Java 21 + Spring Boot 4.1.2 + Spring MVC | 已有 | 配合 Virtual Threads，不引入 WebFlux |
+| 语言与映射 | 纯 Java 21 `record` | 已有 | 不引入 Lombok、MapStruct，保持编译链路干净 |
+| 数据库 | PostgreSQL | 已有 | 覆盖关系数据、JSONB 与基础全文检索，暂不引入 NoSQL |
+| 数据访问 | Spring Data JPA + Spring JDBC（`JdbcClient`） | 已有 | 常规 CRUD 用 JPA，复杂查询/批量写用 `JdbcClient` |
+| Schema 迁移 | Flyway（`spring-boot-starter-flyway` + `flyway-database-postgresql`） | 已有 | 纯 SQL 版本化迁移，配合 `ddl-auto: validate` |
+| 参数校验 | Jakarta Validation | 已有 | 处理基础字段校验，业务规则放 Service 层 |
+| 接口文档与 SDK | springdoc-openapi + `@umijs/openapi` | 已有 | 服务端代码即唯一契约源，自动生成 TS 客户端 |
+| 健康检查 | Spring Boot Actuator | 建议新增 | 生产仅暴露 `/actuator/health`（liveness/readiness） |
+| 日志与链路 | SLF4J + Logback + `RequestIdFilter`（MDC） | 建议完善 | 串联单次请求日志，生产按需切 JSON 格式 |
+| 代码规范 | Spotless + google-java-format | 已有 | 建议绑定到 Maven `verify` 阶段 |
+| 测试 | Spring Boot Test（+ 可选 Testcontainers） | 已有 | 以真实 PostgreSQL 集成测试为主 |
+| 认证鉴权 | Spring Security（Session / JWT / OAuth2） | 按需引入 | 依赖具体业务形态，基座阶段不预埋 |
+| 缓存与异步 | Caffeine / `@Async` → Redis / MQ | 按需引入 | 单机能力优先，量级上来再上分布式中间件 |
+| 对象存储 | S3 协议（MinIO / R2 / OSS） | 按需引入 | 有文件上传需求时再接入 |
+
+### 1. 核心框架与语言特性
+
+- **Web 框架**：坚持 **Spring MVC（Servlet）** + **Java 21 Virtual Threads**（`spring.threads.virtual.enabled=true`），兼顾编程直观性与高并发 I/O，不引入 WebFlux。
+- **代码风格**：使用纯 **Java 21 `record`** 定义 DTO 与配置绑定，**不引入 Lombok 和 MapStruct**，保持编译链路干净、与 IDE 和 Spotless 零冲突。
+
+### 2. 数据持久层
+
+- **数据库**：**PostgreSQL** 作为单一主库，覆盖关系数据、JSONB 与基础全文检索，轻量阶段不引入 MongoDB / Elasticsearch。
+- **访问方式**：**Spring Data JPA + Spring JDBC（`JdbcClient`）**
+  - 常规 CRUD 走 JPA，保持 `spring.jpa.open-in-view: false`。
+  - 复杂查询、报表统计、批量写入直接使用 `JdbcClient`，避免复杂 ORM 映射与 N+1 调优成本。
+- **Schema 迁移**：接入 **Flyway**（`spring-boot-starter-flyway` + `flyway-database-postgresql`），以纯 SQL 脚本版本化管理表结构，配合 `ddl-auto: validate`，替代手工执行建表脚本。
+
+### 3. 接口契约与校验
+
+- **参数校验**：使用 **Jakarta Validation**（`spring-boot-starter-validation`）处理基础字段校验，跨字段或业务规则校验放在 Service 层。
+- **接口文档与客户端**：沿用 **springdoc-openapi + `@umijs/openapi`**，以服务端代码为唯一契约源，自动生成 TypeScript 客户端。
+
+### 4. 可观测性与运维底座
+
+- **健康探针**：引入 **Spring Boot Actuator**，生产环境仅暴露 `/actuator/health`（开启 liveness / readiness），不暴露敏感端点。
+- **日志与链路**：沿用 **SLF4J + Logback**，通过 `RequestIdFilter` 生成或透传 `X-Request-Id` 并写入 MDC 与响应头；生产环境按需切换结构化 JSON 日志。
+
+### 5. 暂不预埋、按需引入的组件
+
+- **认证鉴权**：Spring Security（具体采用 Session、JWT 或 OAuth2 依赖业务形态，基座阶段不写死）。
+- **缓存与异步**：单机缓存优先 Caffeine，轻量异步优先 `@Async` + Virtual Threads；量级增长后再引入 Redis 或消息队列。
+- **对象存储**：有文件上传需求时按 S3 协议对接（兼容 MinIO / R2 / OSS）。
+
+---
+
+## 二、工程化规范
+
+### 1. 代码与包结构
+
+- **Package-by-Feature**：按功能模块分包，避免全局按 `controller / service / repository` 横向分层。
+
+```text
+src/main/java/com/example/app/
+├── AppApplication.java
+├── common/          # 通用异常、错误响应、分页响应、RequestIdFilter
+├── config/          # OpenApiConfig、CorsConfig 等全局配置
+└── <feature>/       # 按业务特性内聚（Controller / Service / Repository / Entity / DTO）
+```
+
+- **最小可见性**：特性包内的 Entity、Repository、Service 优先使用 package-private（默认包可见），减少跨模块耦合。
+- **统一响应边界**：
+  - 成功响应直接返回业务 DTO（不强行包裹通用外层信封），保持 OpenAPI 与前端 TS 类型简洁。
+  - 异常统一由 `ApiExceptionHandler` 处理，支持自定义 HTTP 状态码并透出 `requestId`。
+  - 列表接口统一使用 `PageResponse<T>`（`items`、`page`、`size`、`total`），避免返回无界列表。
+
+### 2. 配置与环境管理
+
+- **环境变量优先**：数据库连接、CORS 允许源、第三方密钥等环境差异全部通过环境变量注入，仓库提供 `.env.example` 作为配置说明。
+- **Profile 隔离**：
+  - `application.yaml`：各环境通用的安全默认值（`open-in-view: false`、`ddl-auto: none` 等）。
+  - `application-dev.yaml`：开发便利配置（Swagger UI、调试日志）。
+  - `application-prod.yaml`：生产安全基线（关闭 Swagger UI、收敛报错信息、仅暴露 `health`）。
+
+### 3. 测试策略
+
+- **集成测试为主**：基于真实 PostgreSQL 发起 HTTP 请求，端到端验证路由、参数校验、序列化、SQL 与事务；纯算法逻辑补充单元测试，减少低价值 Mock 测试。
+- **测试库隔离方案（二选一）**：
+  - 轻量方案：独立测试库 + Flyway，CI 中使用 PostgreSQL service container。
+  - 零前置依赖方案：引入 **Testcontainers**，本地与 CI 只要有 Docker 即可一条 `./mvnw test` 通过。
+
+### 4. 代码质量与 CI 门禁
+
+- **格式化门禁**：沿用 Spotless + google-java-format，将 `spotless:check` 绑定到 Maven `verify` 阶段，使 `./mvnw verify` 统一覆盖编译、格式校验与测试。
+- **CI 流水线**：通过 GitHub Actions 在 PR 与主分支自动执行 `./mvnw verify`，并在接口变更时校验前端 OpenAPI SDK 是否同步。
+
+### 5. 本地开发与交付打包
+
+- **本地依赖**：提供 `docker-compose.yml` 一键启动本地 PostgreSQL，降低新环境初始化成本。
+- **容器化构建**：提供多阶段 `Dockerfile`（JDK 21 构建 + 精简 JRE 21 运行、非 root 用户运行、内置 `HEALTHCHECK` 指向 `/actuator/health`）与 `.dockerignore`。
+- **仓库元信息与文档**：清理 `pom.xml` 空标签；在 `README.md` 固定维护「本地启动 / 运行测试 / 新增模块 / 同步 SDK / 容器打包」标准流程。
+
+---
+
+## 三、TODO
+
+### 基础底座
+
+- [x] 接入 Flyway，将建表脚本迁入 `src/main/resources/db/migration/`（`V1__create_test_user.sql`、`V2__create_test_app.sql`）
+- [ ] 引入 Actuator，仅暴露 `/actuator/health`（含 liveness / readiness）
+- [ ] 新增 `RequestIdFilter`，透传/生成 `X-Request-Id` 并写入 MDC 与响应头
+- [ ] 完善 `common/`：`ApiException` 支持自定义状态码，新增 `PageResponse<T>`
+- [ ] 拆分 `application-dev.yaml` / `application-prod.yaml`，新增基于环境变量的 `CorsConfig`
+
+### 工程化
+
+- [ ] 新增 `docker-compose.yml`（本地 PostgreSQL）、多阶段 `Dockerfile`、`.dockerignore` 与 `.env.example`
+- [ ] 清理 `pom.xml` 空标签，将 `spotless:check` 绑定到 `verify` 阶段
+- [ ] 新增 GitHub Actions CI（`.github/workflows/ci.yml`），自动运行 `./mvnw verify`
+- [ ] （可选）集成测试改用 Testcontainers，实现零手工建库
+- [ ] 更新 `README.md`，补齐启动、测试、加模块、同步 SDK 与容器打包流程

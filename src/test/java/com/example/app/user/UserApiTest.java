@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.example.app.support.HttpTestSupport;
 import java.net.http.HttpResponse;
 import java.time.OffsetDateTime;
-import java.util.Objects;
 import java.util.stream.Stream;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Execution;
@@ -16,9 +16,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import tools.jackson.databind.JsonNode;
 
 @Execution(ExecutionMode.SAME_THREAD)
@@ -29,17 +27,12 @@ class UserApiTest extends HttpTestSupport {
       "{\"username\":\"alice\",\"email\":\"alice@example.com\",\"age\":20}";
 
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private Flyway flyway;
 
   @BeforeEach
   void resetUserTable() {
-    String database = jdbc.queryForObject("SELECT current_database()", String.class);
-    assertTrue(
-        "test".equals(database)
-            || (database != null && database.startsWith("spring_boot_template_test")),
-        "Only disposable databases named test or spring_boot_template_test* are permitted");
-    jdbc.execute("DROP TABLE IF EXISTS public.test_user");
-    new ResourceDatabasePopulator(new FileSystemResource("db/test_user.sql"))
-        .execute(Objects.requireNonNull(jdbc.getDataSource()));
+    assertDisposableTestDatabase();
+    jdbc.execute("TRUNCATE TABLE public.test_user RESTART IDENTITY");
   }
 
   /**
@@ -210,10 +203,14 @@ class UserApiTest extends HttpTestSupport {
    */
   @Test
   void reportsDatabaseConstraintViolations() throws Exception {
-    jdbc.execute("ALTER TABLE public.test_user ADD UNIQUE (age)");
-    createUser("{\"username\":\"alice\",\"age\":20}");
+    try {
+      jdbc.execute("ALTER TABLE public.test_user ADD UNIQUE (age)");
+      createUser("{\"username\":\"alice\",\"age\":20}");
 
-    assertError(400, "数据不符合约束", request("POST", USERS, "{\"username\":\"bob\",\"age\":20}"));
+      assertError(400, "数据不符合约束", request("POST", USERS, "{\"username\":\"bob\",\"age\":20}"));
+    } finally {
+      rebuildSchema();
+    }
   }
 
   /**
@@ -221,9 +218,27 @@ class UserApiTest extends HttpTestSupport {
    */
   @Test
   void hidesUnexpectedDatabaseErrorDetails() throws Exception {
-    jdbc.execute("ALTER TABLE public.test_user RENAME COLUMN username TO unavailable_username");
+    try {
+      jdbc.execute("ALTER TABLE public.test_user RENAME COLUMN username TO unavailable_username");
 
-    assertError(500, "服务器内部错误", request("GET", USERS));
+      assertError(500, "服务器内部错误", request("GET", USERS));
+    } finally {
+      rebuildSchema();
+    }
+  }
+
+  private void assertDisposableTestDatabase() {
+    String database = jdbc.queryForObject("SELECT current_database()", String.class);
+    assertTrue(
+        "test".equals(database)
+            || (database != null && database.startsWith("spring_boot_template_test")),
+        "Only disposable databases named test or spring_boot_template_test* are permitted");
+  }
+
+  private void rebuildSchema() {
+    assertDisposableTestDatabase();
+    flyway.clean();
+    flyway.migrate();
   }
 
   private static String userPath(long id) {

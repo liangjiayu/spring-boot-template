@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 后端 | Java 21、Spring Boot 4.1.2、Spring MVC | 提供 REST 接口 |
 | 数据访问 | Spring Data JPA、Spring JDBC | JPA 实现用户 CRUD，JDBC 用于准备集成测试数据 |
-| 数据库 | PostgreSQL | 为应用开发和集成测试分别提供独立的数据库 |
+| 数据库 | PostgreSQL、Flyway | 为应用开发和集成测试分别提供独立数据库，启动时自动执行版本化迁移 |
 | 接口文档 | springdoc-openapi 3.2.0、Swagger UI | 生成 OpenAPI 规范并提供接口调试 |
 | API 客户端 | TypeScript、`@umijs/openapi` | 从 OpenAPI 规范生成请求代码 |
 | 构建与格式化 | Maven Wrapper、Spotless 3.1.0、google-java-format 1.28.0 | 构建项目并统一 Java 代码风格 |
@@ -14,11 +14,10 @@
 
 ## 本地启动与热更新
 
-准备 JDK 21 和 PostgreSQL。首次启动前，创建 `spring_boot_template` 并初始化用户表。
+准备 JDK 21 和 PostgreSQL。首次启动前，创建 `spring_boot_template` 数据库，应用启动时会通过 Flyway 自动执行 `src/main/resources/db/migration/` 下的迁移脚本。
 
 ```sh
 createdb -h localhost -U postgres spring_boot_template
-psql -h localhost -U postgres -d spring_boot_template -f db/test_user.sql
 ```
 
 应用默认连接 `jdbc:postgresql://localhost:5432/spring_boot_template`，用户名为 `postgres`，密码为空。需要覆盖时，在启动应用的环境中设置 `DB_URL`、`DB_USERNAME` 和 `DB_PASSWORD`。VS Code 启动调试时会继承编辑器进程的环境变量。
@@ -43,4 +42,4 @@ createdb -h 127.0.0.1 -U postgres spring_boot_template_test
 
 在仓库根目录运行 `./mvnw test`，也可以从 VS Code 的「测试」面板运行。两种方式都会自动加载 `src/test/resources/application-test.yaml`，默认连接 `jdbc:postgresql://127.0.0.1:5432/spring_boot_template_test`，用户名为 `postgres`，密码为空。需要覆盖时，在启动测试的环境中设置 `TEST_DB_URL`、`TEST_DB_USERNAME` 和 `TEST_DB_PASSWORD`。
 
-用户接口测试会在每条用例开始前重建 `public.test_user` 表。请使用专用测试库，库名须为 `test` 或以 `spring_boot_template_test` 开头。同一个测试库一次只运行一轮测试。
+用户接口测试会在每条用例开始前清空 `public.test_user` 表数据，涉及表结构变更的用例会在结束后通过 Flyway 重建 schema。请使用专用测试库，库名须为 `test` 或以 `spring_boot_template_test` 开头。同一个测试库一次只运行一轮测试。
