@@ -64,7 +64,7 @@
 src/main/java/com/example/app/
 ├── AppApplication.java
 ├── common/          # 通用异常、错误响应、分页响应、RequestIdFilter
-├── config/          # OpenApiConfig、CorsConfig 等全局配置
+├── config/          # OpenApiConfig 等全局配置
 └── <feature>/       # 按业务特性内聚（Controller / Service / Repository / Entity / DTO）
 ```
 
@@ -76,11 +76,9 @@ src/main/java/com/example/app/
 
 ### 2. 配置与环境管理
 
-- **环境变量优先**：数据库连接、CORS 允许源、第三方密钥等环境差异全部通过环境变量注入，仓库提供 `.env.example` 作为配置说明。
-- **Profile 隔离**：
-  - `application.yaml`：各环境通用的安全默认值（`open-in-view: false`、`ddl-auto: none` 等）。
-  - `application-dev.yaml`：开发便利配置（Swagger UI、调试日志）。
-  - `application-prod.yaml`：生产安全基线（关闭 Swagger UI、收敛报错信息、仅暴露 `health`）。
+- **环境变量优先**：数据库连接、第三方密钥等环境差异通过环境变量注入，仓库可提供 `.env.example` 作为配置说明。
+- **单一安全默认配置，按需拆 Profile**：当前阶段保持单一 `application.yaml` 并以生产安全值为默认（`open-in-view: false`、`ddl-auto: validate`、仅暴露 `health`），测试使用 `application-test.yaml`；待后续出现多项环境差异时，再按需拆分 `application-dev.yaml` / `application-prod.yaml`。
+- **CORS 按需配置**：本地开发代理或生产同域反代场景无需后端配置 CORS；仅当存在独立域名浏览器直连 API 时，再新增基于环境变量的 `CorsConfig`（接入 Spring Security 后统一走 `CorsConfigurationSource`）。
 
 ### 3. 测试策略
 
@@ -106,11 +104,10 @@ src/main/java/com/example/app/
 
 ### 基础底座
 
-- [x] 接入 Flyway，将建表脚本迁入 `src/main/resources/db/migration/`（`V1__create_test_user.sql`、`V2__create_test_app.sql`）
+- [x] 接入 Flyway，将建表脚本迁入 `src/main/resources/db/migration/`（`V1__create_test_user.sql`、`V2__create_test_article.sql`）
 - [x] 引入 Actuator，仅暴露 `/actuator/health`（含 liveness / readiness）
 - [x] 新增 `RequestIdFilter`，透传/生成 `X-Request-Id` 并写入 MDC 与响应头
 - [x] 完善 `common/`：新增 `PageResponse<T>`，用户列表接口改造为分页与筛选查询（`ApiException` 保持固定 `400`）
-- [ ] 拆分 `application-dev.yaml` / `application-prod.yaml`，新增基于环境变量的 `CorsConfig`
 
 ### 工程化
 
