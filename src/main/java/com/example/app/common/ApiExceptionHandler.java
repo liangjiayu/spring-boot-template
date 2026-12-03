@@ -1,16 +1,19 @@
 package com.example.app.common;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.util.StringUtils;
-import org.springframework.validation.ObjectError;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -28,15 +31,29 @@ public class ApiExceptionHandler {
     return error(400, ex.getMessage());
   }
 
-  @ExceptionHandler(MethodArgumentNotValidException.class)
-  public ResponseEntity<ApiErrorResponse> validation(MethodArgumentNotValidException ex) {
+  private ResponseEntity<ApiErrorResponse> validationError(
+      List<? extends MessageSourceResolvable> errors) {
+    if (errors.stream()
+        .anyMatch(error -> error instanceof FieldError field && field.isBindingFailure())) {
+      return error(400, "请求格式或参数类型错误");
+    }
     String message =
-        ex.getBindingResult().getAllErrors().stream()
-            .map(ObjectError::getDefaultMessage)
+        errors.stream()
+            .map(MessageSourceResolvable::getDefaultMessage)
             .filter(StringUtils::hasText)
             .findFirst()
             .orElse("请求参数校验失败");
     return error(400, message);
+  }
+
+  @ExceptionHandler(MethodArgumentNotValidException.class)
+  public ResponseEntity<ApiErrorResponse> validation(MethodArgumentNotValidException ex) {
+    return validationError(ex.getBindingResult().getAllErrors());
+  }
+
+  @ExceptionHandler(HandlerMethodValidationException.class)
+  public ResponseEntity<ApiErrorResponse> methodValidation(HandlerMethodValidationException ex) {
+    return validationError(ex.getAllErrors());
   }
 
   @ExceptionHandler({

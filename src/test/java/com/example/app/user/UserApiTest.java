@@ -52,14 +52,18 @@ class UserApiTest extends HttpTestSupport {
   }
 
   /**
-   * 用用户名逆序创建的两条记录验证列表按 ID 升序返回，且未填写的可选字段为 null。
+   * 用用户名逆序创建的两条记录验证默认分页按 ID 升序返回，且未填写的可选字段为 null。
    */
   @Test
   void listsUsersByAscendingId() throws Exception {
     long first = createUser("{\"username\":\"zoe\"}");
     long second = createUser("{\"username\":\"alice\",\"email\":null}");
 
-    var users = expectJson(200, request("GET", USERS));
+    var page = expectJson(200, request("GET", USERS));
+    assertEquals(1, page.path("page").asInt());
+    assertEquals(20, page.path("size").asInt());
+    assertEquals(2, page.path("total").asLong());
+    var users = page.path("items");
     assertTrue(users.isArray());
     assertEquals(2, users.size());
     assertEquals(first, users.get(0).path("id").asLong());
@@ -68,6 +72,88 @@ class UserApiTest extends HttpTestSupport {
       assertTrue(user.path("email").isNull());
       assertTrue(user.path("age").isNull());
     }
+  }
+
+  /**
+   * 验证分页参数控制当前页数据与总数，超出总页数时返回空列表并保留准确总数。
+   */
+  @Test
+  void paginatesUsersByPageAndSize() throws Exception {
+    long first = createUser("{\"username\":\"zoe\"}");
+    long second = createUser("{\"username\":\"alice\"}");
+    long third = createUser("{\"username\":\"bob\"}");
+
+    var firstPage = expectJson(200, request("GET", USERS + "?page=1&size=2"));
+    assertEquals(1, firstPage.path("page").asInt());
+    assertEquals(2, firstPage.path("size").asInt());
+    assertEquals(3, firstPage.path("total").asLong());
+    assertEquals(2, firstPage.path("items").size());
+    assertEquals(first, firstPage.path("items").get(0).path("id").asLong());
+    assertEquals(second, firstPage.path("items").get(1).path("id").asLong());
+
+    var secondPage = expectJson(200, request("GET", USERS + "?page=2&size=2"));
+    assertEquals(2, secondPage.path("page").asInt());
+    assertEquals(2, secondPage.path("size").asInt());
+    assertEquals(3, secondPage.path("total").asLong());
+    assertEquals(1, secondPage.path("items").size());
+    assertEquals(third, secondPage.path("items").get(0).path("id").asLong());
+
+    var emptyPage = expectJson(200, request("GET", USERS + "?page=3&size=2"));
+    assertEquals(3, emptyPage.path("page").asInt());
+    assertEquals(2, emptyPage.path("size").asInt());
+    assertEquals(3, emptyPage.path("total").asLong());
+    assertTrue(emptyPage.path("items").isArray());
+    assertEquals(0, emptyPage.path("items").size());
+  }
+
+  /**
+   * 验证用户名筛选支持去空格、空串忽略、区分大小写包含匹配、通配符转义，以及与分页组合查询。
+   */
+  @Test
+  void filtersUsersByCaseSensitiveUsernameAndEscapesWildcards() throws Exception {
+    long aliceId = createUser("{\"username\":\"alice\"}");
+    createUser("{\"username\":\"Alice\"}");
+    long maliceId = createUser("{\"username\":\"malice_100%\"}");
+    long escapedSlashId = createUser("{\"username\":\"bob\\\\1\"}");
+    createUser("{\"username\":\"bobX1\"}");
+
+    var matched = expectJson(200, request("GET", USERS + "?username=%20alice%20"));
+    assertEquals(2, matched.path("total").asLong());
+    assertEquals(2, matched.path("items").size());
+    assertEquals(aliceId, matched.path("items").get(0).path("id").asLong());
+    assertEquals(maliceId, matched.path("items").get(1).path("id").asLong());
+
+    var pagedMatch = expectJson(200, request("GET", USERS + "?username=alice&page=2&size=1"));
+    assertEquals(2, pagedMatch.path("page").asInt());
+    assertEquals(1, pagedMatch.path("size").asInt());
+    assertEquals(2, pagedMatch.path("total").asLong());
+    assertEquals(1, pagedMatch.path("items").size());
+    assertEquals(maliceId, pagedMatch.path("items").get(0).path("id").asLong());
+
+    var blankFilter = expectJson(200, request("GET", USERS + "?username=%20%20"));
+    assertEquals(5, blankFilter.path("total").asLong());
+    assertEquals(5, blankFilter.path("items").size());
+
+    var wildcardMatch = expectJson(200, request("GET", USERS + "?username=_100%25"));
+    assertEquals(1, wildcardMatch.path("total").asLong());
+    assertEquals(maliceId, wildcardMatch.path("items").get(0).path("id").asLong());
+
+    var slashMatch = expectJson(200, request("GET", USERS + "?username=bob%5C1"));
+    assertEquals(1, slashMatch.path("total").asLong());
+    assertEquals(escapedSlashId, slashMatch.path("items").get(0).path("id").asLong());
+  }
+
+  /**
+   * 验证分页参数小于 1 或类型非法时返回 400 和对应错误消息。
+   */
+  @Test
+  void validatesPaginationQueryParameters() throws Exception {
+    assertError(400, "页码不能小于 1", request("GET", USERS + "?page=0"));
+    assertError(400, "页码不能小于 1", request("GET", USERS + "?page=-1"));
+    assertError(400, "每页条数不能小于 1", request("GET", USERS + "?size=0"));
+    assertError(400, "每页条数不能小于 1", request("GET", USERS + "?size=-5"));
+    assertError(400, "请求格式或参数类型错误", request("GET", USERS + "?page=bad"));
+    assertError(400, "请求格式或参数类型错误", request("GET", USERS + "?size=bad"));
   }
 
   /**

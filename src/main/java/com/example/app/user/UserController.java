@@ -1,10 +1,12 @@
 package com.example.app.user;
 
+import com.example.app.common.PageQuery;
+import com.example.app.common.PageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import java.util.List;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Users")
@@ -17,10 +19,14 @@ public class UserController {
     this.service = service;
   }
 
-  @Operation(summary = "查询用户列表", description = "按 ID 升序返回")
+  @Operation(summary = "分页查询用户列表", description = "按 ID 升序分页返回，支持按用户名区分大小写模糊筛选")
   @GetMapping
-  public List<UserResponse> getUserList() {
-    return service.list();
+  public PageResponse<UserResponse> getUserList(
+      @ParameterObject @Valid PageQuery pageQuery,
+      @Parameter(description = "用户名模糊筛选（区分大小写）", example = "alice")
+          @RequestParam(required = false)
+          String username) {
+    return service.list(pageQuery, username);
   }
 
   @Operation(summary = "查询用户详情")

@@ -1,11 +1,14 @@
 package com.example.app.user;
 
 import com.example.app.common.ApiException;
-import java.util.List;
+import com.example.app.common.PageQuery;
+import com.example.app.common.PageResponse;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.PredicateSpecification;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 @Service
 public class UserService {
@@ -19,8 +22,10 @@ public class UserService {
     return new ApiException("用户不存在");
   }
 
-  public List<UserResponse> list() {
-    return repository.findAll(Sort.by("id")).stream().map(UserEntity::toResponse).toList();
+  public PageResponse<UserResponse> list(PageQuery pageQuery, String username) {
+    var pageable = pageQuery.toPageable(Sort.by("id"));
+    var users = repository.findAll(usernameContains(username), pageable);
+    return PageResponse.from(users.map(UserEntity::toResponse));
   }
 
   public UserResponse get(long id) {
@@ -52,5 +57,17 @@ public class UserService {
 
   private static PredicateSpecification<UserEntity> hasId(long id) {
     return (root, builder) -> builder.equal(root.get("id"), id);
+  }
+
+  private static Specification<UserEntity> usernameContains(String username) {
+    if (!StringUtils.hasText(username)) {
+      return Specification.unrestricted();
+    }
+    String pattern = "%" + escapeLike(username.trim()) + "%";
+    return (root, query, builder) -> builder.like(root.get("username"), pattern, '\\');
+  }
+
+  private static String escapeLike(String value) {
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
   }
 }

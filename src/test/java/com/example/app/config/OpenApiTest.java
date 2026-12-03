@@ -21,7 +21,26 @@ class OpenApiTest extends HttpTestSupport {
 
     var paths = spec.path("paths");
     var collection = paths.path("/api/users");
-    assertSuccessResponses(collection.path("get"));
+    var listUsers = collection.path("get");
+    assertSuccessResponses(listUsers);
+    assertEquals(
+        "#/components/schemas/PageResponseUserResponse",
+        listUsers.at("/responses/200/content/*~1*/schema/$ref").asString());
+    var pageParam = findParameter(listUsers, "page");
+    assertEquals("query", pageParam.path("in").asString());
+    assertFalse(pageParam.path("required").asBoolean());
+    assertEquals(1, pageParam.at("/schema/default").asInt());
+    assertEquals(1, pageParam.at("/schema/minimum").asInt());
+    var sizeParam = findParameter(listUsers, "size");
+    assertEquals("query", sizeParam.path("in").asString());
+    assertFalse(sizeParam.path("required").asBoolean());
+    assertEquals(20, sizeParam.at("/schema/default").asInt());
+    assertEquals(1, sizeParam.at("/schema/minimum").asInt());
+    assertTrue(sizeParam.at("/schema/maximum").isMissingNode());
+    var usernameParam = findParameter(listUsers, "username");
+    assertEquals("query", usernameParam.path("in").asString());
+    assertFalse(usernameParam.path("required").asBoolean());
+    assertEquals("string", usernameParam.at("/schema/type").asString());
     assertSuccessResponses(collection.path("post"));
 
     var member = paths.path("/api/users/{id}");
@@ -50,6 +69,17 @@ class OpenApiTest extends HttpTestSupport {
     assertEquals("date-time", response.at("/properties/createdAt/format").asString());
     assertEquals("date-time", response.at("/properties/updatedAt/format").asString());
 
+    var pageResponse = schemas.path("PageResponseUserResponse");
+    assertEquals(Set.of("items", "page", "size", "total"), requiredFields(pageResponse));
+    assertEquals("array", pageResponse.at("/properties/items/type").asString());
+    assertEquals(
+        "#/components/schemas/UserResponse",
+        pageResponse.at("/properties/items/items/$ref").asString());
+    assertEquals("integer", pageResponse.at("/properties/page/type").asString());
+    assertEquals("integer", pageResponse.at("/properties/size/type").asString());
+    assertEquals("integer", pageResponse.at("/properties/total/type").asString());
+    assertEquals(4, pageResponse.path("properties").size());
+
     var error = schemas.path("ApiErrorSchema");
     assertEquals(Set.of("status", "message"), requiredFields(error));
     assertEquals("integer", error.at("/properties/status/type").asString());
@@ -76,6 +106,16 @@ class OpenApiTest extends HttpTestSupport {
     var responses = operation.path("responses");
     assertTrue(responses.has("200"));
     assertEquals(1, responses.size());
+  }
+
+  private static JsonNode findParameter(JsonNode operation, String name) {
+    for (var parameter : operation.path("parameters")) {
+      if (name.equals(parameter.path("name").asString())) {
+        return parameter;
+      }
+    }
+    fail("Missing OpenAPI parameter: " + name);
+    return null;
   }
 
   private static Set<String> requiredFields(JsonNode schema) {

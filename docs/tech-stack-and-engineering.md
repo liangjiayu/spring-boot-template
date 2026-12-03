@@ -16,7 +16,7 @@
 | 参数校验 | Jakarta Validation | 已有 | 处理基础字段校验，业务规则放 Service 层 |
 | 接口文档与 SDK | springdoc-openapi + `@umijs/openapi` | 已有 | 服务端代码即唯一契约源，自动生成 TS 客户端 |
 | 健康检查 | Spring Boot Actuator | 已有 | 仅暴露 `/actuator/health`（liveness/readiness） |
-| 日志与链路 | SLF4J + Logback + `RequestIdFilter`（MDC） | 建议完善 | 串联单次请求日志，生产按需切 JSON 格式 |
+| 日志与链路 | SLF4J + Logback + `RequestIdFilter`（MDC） | 已有 | 串联单次请求日志，生产按需切 JSON 格式 |
 | 代码规范 | Spotless + google-java-format | 已有 | 建议绑定到 Maven `verify` 阶段 |
 | 测试 | Spring Boot Test（+ 可选 Testcontainers） | 已有 | 以真实 PostgreSQL 集成测试为主 |
 | 认证鉴权 | Spring Security（Session / JWT / OAuth2） | 按需引入 | 依赖具体业务形态，基座阶段不预埋 |
@@ -108,8 +108,8 @@ src/main/java/com/example/app/
 
 - [x] 接入 Flyway，将建表脚本迁入 `src/main/resources/db/migration/`（`V1__create_test_user.sql`、`V2__create_test_app.sql`）
 - [x] 引入 Actuator，仅暴露 `/actuator/health`（含 liveness / readiness）
-- [ ] 新增 `RequestIdFilter`，透传/生成 `X-Request-Id` 并写入 MDC 与响应头
-- [ ] 完善 `common/`：`ApiException` 支持自定义状态码，新增 `PageResponse<T>`
+- [x] 新增 `RequestIdFilter`，透传/生成 `X-Request-Id` 并写入 MDC 与响应头
+- [x] 完善 `common/`：新增 `PageResponse<T>`，用户列表接口改造为分页与筛选查询（`ApiException` 保持固定 `400`）
 - [ ] 拆分 `application-dev.yaml` / `application-prod.yaml`，新增基于环境变量的 `CorsConfig`
 
 ### 工程化
