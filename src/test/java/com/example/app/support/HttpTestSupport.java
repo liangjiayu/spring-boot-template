@@ -6,6 +6,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -26,7 +27,13 @@ public abstract class HttpTestSupport {
   }
 
   protected HttpResponse<String> request(String method, String path, String body) throws Exception {
+    return request(method, path, body, Map.of());
+  }
+
+  protected HttpResponse<String> request(
+      String method, String path, String body, Map<String, String> headers) throws Exception {
     var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
+    headers.forEach(request::header);
     if (body == null) {
       request.method(method, HttpRequest.BodyPublishers.noBody());
     } else {

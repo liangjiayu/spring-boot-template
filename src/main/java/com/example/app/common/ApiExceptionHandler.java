@@ -53,8 +53,13 @@ public class ApiExceptionHandler {
   }
 
   @ExceptionHandler(ResponseStatusException.class)
-  public ResponseEntity<ApiErrorResponse> status(ResponseStatusException ex) {
-    return error(ex.getStatusCode().value(), ex.getReason());
+  public ResponseEntity<ApiErrorResponse> status(
+      ResponseStatusException ex, HttpServletRequest request) {
+    int code = ex.getStatusCode().value();
+    if (code >= 500) {
+      log.error("Request failed: {} {}", request.getMethod(), request.getRequestURI(), ex);
+    }
+    return error(code, ex.getReason());
   }
 
   @ExceptionHandler(NoResourceFoundException.class)
@@ -64,7 +69,7 @@ public class ApiExceptionHandler {
 
   @ExceptionHandler(Exception.class)
   public ResponseEntity<ApiErrorResponse> unexpected(Exception ex, HttpServletRequest request) {
-    log.error("Request failed: {}", request.getRequestURI(), ex);
+    log.error("Request failed: {} {}", request.getMethod(), request.getRequestURI(), ex);
     return error(500, "服务器内部错误");
   }
 }
