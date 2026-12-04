@@ -1,4 +1,4 @@
-package com.example.app.article;
+package com.example.app.module.article;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;

@@ -1,4 +1,4 @@
-package com.example.app.article;
+package com.example.app.module.article;
 
 import com.example.app.common.PageQuery;
 import com.example.app.common.PageResponse;

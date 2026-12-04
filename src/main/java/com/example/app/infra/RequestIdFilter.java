@@ -1,4 +1,4 @@
-package com.example.app.common;
+package com.example.app.infra;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

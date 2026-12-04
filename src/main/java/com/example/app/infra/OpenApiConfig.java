@@ -1,4 +1,4 @@
-package com.example.app.config;
+package com.example.app.infra;
 
 import com.example.app.common.ApiErrorResponse;
 import io.swagger.v3.core.converter.ModelConverters;

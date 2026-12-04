@@ -1,4 +1,4 @@
-package com.example.app.article;
+package com.example.app.module.article;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;

@@ -1,4 +1,4 @@
-package com.example.app.article;
+package com.example.app.module.article;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;

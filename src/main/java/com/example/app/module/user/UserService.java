@@ -1,4 +1,4 @@
-package com.example.app.user;
+package com.example.app.module.user;
 
 import com.example.app.common.ApiException;
 import com.example.app.common.PageQuery;

@@ -1,4 +1,4 @@
-package com.example.app.article;
+package com.example.app.module.article;
 
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;

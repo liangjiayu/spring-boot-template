@@ -1,4 +1,4 @@
-package com.example.app.config;
+package com.example.app.infra;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

@@ -1,4 +1,4 @@
-package com.example.app.user;
+package com.example.app.module.user;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.*;

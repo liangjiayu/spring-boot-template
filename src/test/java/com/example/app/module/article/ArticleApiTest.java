@@ -1,4 +1,4 @@
-package com.example.app.article;
+package com.example.app.module.article;
 
 import static org.junit.jupiter.api.Assertions.*;
 

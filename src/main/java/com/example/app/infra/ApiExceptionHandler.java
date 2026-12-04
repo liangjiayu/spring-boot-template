@@ -1,5 +1,7 @@
-package com.example.app.common;
+package com.example.app.infra;
 
+import com.example.app.common.ApiErrorResponse;
+import com.example.app.common.ApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import org.slf4j.Logger;

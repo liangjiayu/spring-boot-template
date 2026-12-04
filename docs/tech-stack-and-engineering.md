@@ -63,9 +63,10 @@
 ```text
 src/main/java/com/example/app/
 ├── AppApplication.java
-├── common/          # 通用异常、错误响应、分页响应、RequestIdFilter
-├── config/          # OpenApiConfig 等全局配置
-└── <feature>/       # 按业务特性内聚（Controller / Service / Repository / Entity / DTO）
+├── common/          # 纯跨模块通用契约（PageQuery、PageResponse、ApiException、ApiErrorResponse）
+├── infra/           # 技术底座（OpenApiConfig、RequestIdFilter、ApiExceptionHandler，后续按能力拆子包）
+└── module/          # 业务模块（按特性内聚：Controller / Service / Repository / Entity / DTO）
+    └── <feature>/
 ```
 
 - **最小可见性**：特性包内的 Entity、Repository、Service 优先使用 package-private（默认包可见），减少跨模块耦合。
