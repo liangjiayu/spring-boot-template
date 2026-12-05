@@ -56,7 +56,27 @@
 
 ## 二、工程化规范
 
-### 1. 代码与包结构
+### 1. 仓库根目录与代码包结构
+
+- **根目录布局**：面向纯后端基座 + OpenAPI 生成的 TS 客户端，保持 Maven 工程位于根目录，容器与环境文件平铺，跨工具脚本收敛在 `scripts/`。
+
+```text
+spring-boot-template/
+├── .mvn/                  # Maven Wrapper
+├── .vscode/               # VS Code 调试与推荐插件配置
+├── docs/                  # 工程规范与架构文档
+├── openapi-client/        # 基于 OpenAPI 自动生成的 TypeScript 客户端
+├── scripts/               # 跨工具自动化脚本（如 sync-openapi-client.sh）
+├── src/                   # Spring Boot 源码、资源与集成测试
+├── .dockerignore
+├── .editorconfig
+├── .env.example           # 环境变量说明模板
+├── compose.yaml           # 容器化一键启动（app + postgres）
+├── Dockerfile             # 多阶段构建镜像
+├── AGENTS.md
+├── pom.xml
+└── README.md
+```
 
 - **Package-by-Feature**：按功能模块分包，避免全局按 `controller / service / repository` 横向分层。
 
@@ -95,9 +115,9 @@ src/main/java/com/example/app/
 
 ### 5. 本地开发与交付打包
 
-- **本地依赖**：提供 `docker-compose.yml` 一键启动本地 PostgreSQL，降低新环境初始化成本。
+- **容器化编排**：提供 `compose.yaml` 一键构建并启动 `app` + `postgres`（数据库仅走容器内网，不占用宿主机 `5432` 端口），兼顾本地镜像验证与单机部署参考。
 - **容器化构建**：提供多阶段 `Dockerfile`（JDK 21 构建 + 精简 JRE 21 运行、非 root 用户运行、内置 `HEALTHCHECK` 指向 `/actuator/health`）与 `.dockerignore`。
-- **仓库元信息与文档**：清理 `pom.xml` 空标签；在 `README.md` 固定维护「本地启动 / 运行测试 / 新增模块 / 同步 SDK / 容器打包」标准流程。
+- **仓库元信息与文档**：清理 `pom.xml` 空标签；在 `README.md` 固定维护「本地启动 / 运行测试 / 同步 SDK / Docker 打包与启动」标准流程。
 
 ---
 
@@ -112,8 +132,9 @@ src/main/java/com/example/app/
 
 ### 工程化
 
-- [ ] 新增 `docker-compose.yml`（本地 PostgreSQL）、多阶段 `Dockerfile`、`.dockerignore` 与 `.env.example`
+- [x] 新增 `compose.yaml`（`app` + `postgres`）、多阶段 `Dockerfile`、`.dockerignore` 与 `.env.example`
+- [x] 新增 `.editorconfig`、`.vscode/extensions.json` 与 `scripts/sync-openapi-client.sh`
+- [x] 更新 `README.md`，补齐启动、同步 SDK 与 Docker Compose 打包启动流程
 - [ ] 清理 `pom.xml` 空标签，将 `spotless:check` 绑定到 `verify` 阶段
-- [ ] 新增 GitHub Actions CI（`.github/workflows/ci.yml`），自动运行 `./mvnw verify`
+- [ ] （按需）新增 GitHub Actions CI（`.github/workflows/ci.yml`），自动运行 `./mvnw verify`
 - [ ] （可选）集成测试改用 Testcontainers，实现零手工建库
-- [ ] 更新 `README.md`，补齐启动、测试、加模块、同步 SDK 与容器打包流程
