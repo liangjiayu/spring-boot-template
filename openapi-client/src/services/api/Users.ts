@@ -1,11 +1,22 @@
 // @ts-ignore
 /* eslint-disable */
-import request from "umi-request";
+import request from "@/utils/request";
 
-/** 查询用户列表 按 ID 升序返回 GET /api/users */
-export async function getUserList(options?: { [key: string]: any }) {
-  return request<API.UserResponse[]>("/api/users", {
+/** 分页查询用户列表 按 ID 升序分页返回，支持按用户名区分大小写模糊筛选 GET /api/users */
+export async function getUserList(
+  // 叠加生成的Param类型 (非body参数swagger默认没有生成对象)
+  params: API.getUserListParams,
+  options?: { [key: string]: any }
+) {
+  return request<API.PageResponseUserResponse>("/api/users", {
     method: "GET",
+    params: {
+      // page has a default value: 1
+      page: "1",
+      // size has a default value: 20
+      size: "20",
+      ...params,
+    },
     ...(options || {}),
   });
 }

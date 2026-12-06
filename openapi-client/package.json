@@ -1,7 +1,7 @@
 {
   "name": "openapi-client",
   "version": "1.0.0",
-  "description": "",
+  "private": true,
   "scripts": {
     "generate": "openapi2ts",
     "typecheck": "tsc --noEmit"
@@ -16,6 +16,6 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
-    "umi-request": "^1.4.0"
+    "axios": "^1.22.0"
   }
 }
