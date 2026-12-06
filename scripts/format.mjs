@@ -12,10 +12,9 @@ import {
 function printHelp() {
   console.log(`用法: node scripts/format.mjs [选项]
 
-仅对新增或修改的 Java 文件应用 Spotless（google-java-format）。
+仅对 src/ 下新增或修改的 Java 文件应用 Spotless（google-java-format）。
 
 选项:
-  --staged    仅格式化 Git 暂存区中的新增/修改 .java 文件
   --all       对全项目 Java 文件执行 spotless:apply
   -h, --help  显示帮助信息`);
 }
@@ -30,57 +29,37 @@ function getGitNullPaths(args) {
   return result.stdout.split('\0').filter(Boolean);
 }
 
-function collectChangedJavaFiles({ stagedOnly }) {
+function collectChangedJavaFiles() {
+  const gitQueries = [
+    ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'],
+    ['diff', '--name-only', '--diff-filter=ACMR', '-z'],
+    ['ls-files', '--others', '--exclude-standard', '-z'],
+  ];
+
   const files = new Set();
-
-  for (const file of getGitNullPaths([
-    'diff',
-    '--cached',
-    '--name-only',
-    '--diff-filter=ACMR',
-    '-z',
-  ])) {
-    files.add(file);
-  }
-
-  if (!stagedOnly) {
-    for (const file of getGitNullPaths([
-      'diff',
-      '--name-only',
-      '--diff-filter=ACMR',
-      '-z',
-    ])) {
-      files.add(file);
-    }
-    for (const file of getGitNullPaths([
-      'ls-files',
-      '--others',
-      '--exclude-standard',
-      '-z',
-    ])) {
-      files.add(file);
+  for (const args of gitQueries) {
+    for (const file of getGitNullPaths(args)) {
+      files.add(file.replace(/\\/g, '/'));
     }
   }
 
   return [...files]
-    .filter((relPath) => relPath.endsWith('.java'))
+    .filter((relPath) => relPath.startsWith('src/') && relPath.endsWith('.java'))
     .filter((relPath) => fs.existsSync(path.join(ROOT_DIR, relPath)))
     .sort();
 }
 
 function toSpotlessFileRegex(relPath) {
-  const normalized = relPath.replace(/\\/g, '/');
-  const escaped = normalized
+  const escaped = relPath
     .split('/')
     .map((segment) => escapeRegex(segment))
     .join('[\\\\/]');
-  return `.*${escaped}$`;
+  return `.*[\\\\/]${escaped}$`;
 }
 
 function main() {
   const args = process.argv.slice(2);
   let all = false;
-  let stagedOnly = false;
 
   for (const arg of args) {
     if (arg === '-h' || arg === '--help') {
@@ -91,17 +70,8 @@ function main() {
       all = true;
       continue;
     }
-    if (arg === '--staged') {
-      stagedOnly = true;
-      continue;
-    }
     console.error(`未知参数: ${arg}`);
     printHelp();
-    process.exit(1);
-  }
-
-  if (all && stagedOnly) {
-    console.error('--all 与 --staged 不能同时使用。');
     process.exit(1);
   }
 
@@ -111,13 +81,9 @@ function main() {
     return;
   }
 
-  const javaFiles = collectChangedJavaFiles({ stagedOnly });
+  const javaFiles = collectChangedJavaFiles();
   if (javaFiles.length === 0) {
-    console.log(
-      stagedOnly
-        ? '暂存区没有需要格式化的 .java 文件。'
-        : '当前工作区没有需要格式化的 .java 文件。'
-    );
+    console.log('当前工作区没有需要格式化的 .java 文件。');
     return;
   }
 

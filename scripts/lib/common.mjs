@@ -19,6 +19,33 @@ export function needsShell(command) {
   return IS_WINDOWS && /\.(cmd|bat)$/i.test(command);
 }
 
+function quoteCmdArg(arg) {
+  if (arg.length === 0) {
+    return '""';
+  }
+  if (/^[A-Za-z0-9_./:\\-]+$/.test(arg)) {
+    return arg;
+  }
+  const escaped = arg
+    .replace(/(\\*)"/g, '$1$1\\"')
+    .replace(/(\\+)$/, '$1$1');
+  return `"${escaped}"`;
+}
+
+export function prepareCommand(command, args = []) {
+  if (!needsShell(command)) {
+    return { command, args, options: {} };
+  }
+  const commandLine = [quoteCmdArg(command), ...args.map(quoteCmdArg)].join(
+    ' '
+  );
+  return {
+    command: process.env.ComSpec || 'cmd.exe',
+    args: ['/d', '/s', '/c', `"${commandLine}"`],
+    options: { windowsVerbatimArguments: true },
+  };
+}
+
 export function runCommand(command, args, options = {}) {
   const {
     cwd = ROOT_DIR,
@@ -27,11 +54,12 @@ export function runCommand(command, args, options = {}) {
     allowFailure = false,
   } = options;
 
-  const result = spawnSync(command, args, {
+  const prepared = prepareCommand(command, args);
+  const result = spawnSync(prepared.command, prepared.args, {
     cwd,
     env,
     stdio,
-    shell: needsShell(command),
+    ...prepared.options,
   });
 
   if (result.error) {
@@ -51,12 +79,13 @@ export function runCommand(command, args, options = {}) {
 
 export function captureCommand(command, args, options = {}) {
   const { cwd = ROOT_DIR, env = process.env } = options;
-  return spawnSync(command, args, {
+  const prepared = prepareCommand(command, args);
+  return spawnSync(prepared.command, prepared.args, {
     cwd,
     env,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
-    shell: needsShell(command),
+    ...prepared.options,
   });
 }
 

@@ -10,7 +10,7 @@ import {
   captureCommand,
   getMvnwCommand,
   getPnpmCommand,
-  needsShell,
+  prepareCommand,
   runCommand,
   runPnpm,
 } from './lib/common.mjs';
@@ -157,17 +157,17 @@ async function startTempBackend(parsedUrl) {
     }
   };
 
-  const child = spawn(
-    mvnw,
-    ['spring-boot:run', `-Dspring-boot.run.arguments=--server.port=${port}`],
-    {
-      cwd: ROOT_DIR,
-      env: process.env,
-      detached: !IS_WINDOWS,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      shell: needsShell(mvnw),
-    }
-  );
+  const prepared = prepareCommand(mvnw, [
+    'spring-boot:run',
+    `-Dspring-boot.run.arguments=--server.port=${port}`,
+  ]);
+  const child = spawn(prepared.command, prepared.args, {
+    cwd: ROOT_DIR,
+    env: process.env,
+    detached: !IS_WINDOWS,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    ...prepared.options,
+  });
 
   child.stdout?.on('data', pushLogs);
   child.stderr?.on('data', pushLogs);
