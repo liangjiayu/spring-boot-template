@@ -50,10 +50,10 @@ createdb -h 127.0.0.1 -U postgres spring_boot_template_test
 
 | 脚本 | 说明 |
 | --- | --- |
-| `node scripts/doctor.mjs` | 检查本地开发工具版本（JDK 21、Node、pnpm、psql、Docker），不连接数据库 |
+| `node scripts/doctor.mjs` | 检查本地开发工具版本（JDK 21、Node、pnpm、Docker），不连接数据库 |
 | `node scripts/format.mjs` | 仅对 `src/` 下 Git 新增或修改的 `.java` 文件应用 Spotless（支持 `--all`） |
 | `node scripts/check.mjs` | 执行后端校验门禁（封装 `./mvnw verify`，支持透传 Maven 参数） |
-| `node scripts/sync-openapi-client.mjs` | 同步并类型校验 `openapi-client`（支持 `--check`；本机服务未启动时自动临时启停后端） |
+| `node scripts/sync-openapi-client.mjs` | 生成并类型校验 `openapi-client`（本机服务未启动时自动临时启停后端） |
 
 ## 同步 OpenAPI 客户端
 
@@ -63,7 +63,7 @@ createdb -h 127.0.0.1 -U postgres spring_boot_template_test
 node scripts/sync-openapi-client.mjs
 ```
 
-脚本会优先探测 `OPENAPI_SCHEMA_URL`（默认 `http://localhost:8080/v3/api-docs`）；若目标为本机地址且服务未运行，将自动在随机端口临时拉起后端并等待 `/actuator/health` 就绪，完成后自动停服。生成前会清理 `openapi-client/src/services/api/` 旧文件、按需安装依赖，并执行 `tsc --noEmit` 类型校验；CI 中可加 `--check` 校验客户端无未提交变更。
+脚本会优先探测 `OPENAPI_SCHEMA_URL`（默认 `http://localhost:8080/v3/api-docs`）；若目标为本机地址且服务未运行，将自动在随机端口临时拉起后端并等待 `/actuator/health` 就绪，完成后自动停服。脚本会按需安装依赖、生成客户端代码并执行 `tsc --noEmit` 类型校验。
 
 ## Docker 打包与 Compose 启动
 

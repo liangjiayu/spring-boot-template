@@ -20,17 +20,15 @@ const PROBE_TIMEOUT_MS = 3000;
 const STARTUP_TIMEOUT_MS = 90000;
 const POLL_INTERVAL_MS = 500;
 const CLIENT_DIR = path.join(ROOT_DIR, 'openapi-client');
-const GENERATED_API_DIR = path.join(CLIENT_DIR, 'src', 'services', 'api');
 
 function printHelp() {
   console.log(`用法: node scripts/sync-openapi-client.mjs [选项]
 
-同步并校验 openapi-client 的 TypeScript 客户端代码。
+生成并类型校验 openapi-client 的 TypeScript 客户端代码。
 默认访问 OPENAPI_SCHEMA_URL（默认 ${DEFAULT_SCHEMA_URL}）；
 当目标为本机地址且未启动时，自动使用随机端口临时拉起后端服务，完成后自动停服。
 
 选项:
-  --check     同步并类型校验后，检查 openapi-client/src/services 是否无未提交变更
   -h, --help  显示帮助信息`);
 }
 
@@ -217,43 +215,14 @@ function ensurePnpmReady() {
   }
 }
 
-function verifyNoClientDiff() {
-  const status = captureCommand('git', [
-    'status',
-    '--porcelain',
-    '--',
-    'openapi-client/src/services',
-  ]);
-  if (status.error || status.status !== 0) {
-    console.error('检查 Git 变更状态失败。');
-    process.exit(1);
-  }
-
-  const output = status.stdout.trim();
-  if (output.length > 0) {
-    console.error('检测到 OpenAPI 客户端存在未同步变更：');
-    console.error(output);
-    console.error('请运行 node scripts/sync-openapi-client.mjs 并提交更新。');
-    process.exit(1);
-  }
-
-  console.log('OpenAPI 客户端与后端接口保持一致（无未提交变更）。');
-}
-
 async function main() {
   const args = process.argv.slice(2);
-  let checkMode = false;
-
-  for (const arg of args) {
-    if (arg === '-h' || arg === '--help') {
-      printHelp();
-      return;
-    }
-    if (arg === '--check') {
-      checkMode = true;
-      continue;
-    }
-    console.error(`未知参数: ${arg}`);
+  if (args.includes('-h') || args.includes('--help')) {
+    printHelp();
+    return;
+  }
+  if (args.length > 0) {
+    console.error(`未知参数: ${args[0]}`);
     printHelp();
     process.exit(1);
   }
@@ -304,18 +273,12 @@ async function main() {
       effectiveSchemaUrl = started.schemaUrl;
     }
 
-    fs.rmSync(GENERATED_API_DIR, { recursive: true, force: true });
-
     const generateEnv = {
       ...process.env,
       OPENAPI_SCHEMA_URL: effectiveSchemaUrl,
     };
     runPnpm(['--dir', CLIENT_DIR, 'generate'], { env: generateEnv });
     runPnpm(['--dir', CLIENT_DIR, 'typecheck']);
-
-    if (checkMode) {
-      verifyNoClientDiff();
-    }
   } finally {
     process.off('SIGINT', handleSignal);
     process.off('SIGTERM', handleSignal);

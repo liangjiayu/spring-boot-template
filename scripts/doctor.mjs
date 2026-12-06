@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
-import { captureCommand, getPnpmCommand } from './lib/common.mjs';
+import path from 'node:path';
+import { IS_WINDOWS, captureCommand, getPnpmCommand } from './lib/common.mjs';
 
 const REQUIRED_JDK_MAJOR = 21;
 const MIN_NODE_MAJOR = 18;
@@ -8,7 +9,7 @@ const MIN_NODE_MAJOR = 18;
 function printHelp() {
   console.log(`用法: node scripts/doctor.mjs
 
-检查本地开发工具版本（JDK ${REQUIRED_JDK_MAJOR}、Node、pnpm、psql、Docker），不连接数据库。
+检查本地开发工具版本（JDK ${REQUIRED_JDK_MAJOR}、Node、pnpm、Docker），不连接数据库。
 
 选项:
   -h, --help  显示帮助信息`);
@@ -23,33 +24,46 @@ function firstNonEmptyLine(text) {
   );
 }
 
-function checkJdk() {
-  const result = captureCommand('java', ['-version']);
-  if (result.error || result.status !== 0) {
+function resolveJavaCommand() {
+  const javaHome = process.env.JAVA_HOME?.trim();
+  if (javaHome) {
     return {
-      name: 'JDK',
-      status: 'FAIL',
-      detail: '未检测到 java 命令，请安装 JDK 21',
+      command: path.join(javaHome, 'bin', IS_WINDOWS ? 'java.exe' : 'java'),
+      source: 'JAVA_HOME',
     };
+  }
+  return { command: 'java', source: 'PATH' };
+}
+
+function checkJdk() {
+  const { command, source } = resolveJavaCommand();
+  const result = captureCommand(command, ['-version']);
+  if (result.error || result.status !== 0) {
+    const detail =
+      source === 'JAVA_HOME'
+        ? `JAVA_HOME 指向的 java 不可用（${command}），请检查 JAVA_HOME 或安装 JDK ${REQUIRED_JDK_MAJOR}`
+        : `未检测到 java 命令，请安装 JDK ${REQUIRED_JDK_MAJOR}`;
+    return { name: 'JDK', status: 'FAIL', detail };
   }
 
   const output = `${result.stderr || ''}\n${result.stdout || ''}`;
   const firstLine = firstNonEmptyLine(output);
   const match = output.match(/version\s+"(\d+)(?:\.(\d+))?/);
   const major = match ? Number(match[1]) : null;
+  const suffix = source === 'JAVA_HOME' ? ' [JAVA_HOME]' : '';
 
   if (major !== REQUIRED_JDK_MAJOR) {
     return {
       name: 'JDK',
       status: 'FAIL',
-      detail: `${firstLine || '未知版本'}（需要 JDK ${REQUIRED_JDK_MAJOR}）`,
+      detail: `${firstLine || '未知版本'}${suffix}（需要 JDK ${REQUIRED_JDK_MAJOR}）`,
     };
   }
 
   return {
     name: 'JDK',
     status: 'OK',
-    detail: firstLine,
+    detail: `${firstLine}${suffix}`,
   };
 }
 
@@ -107,12 +121,6 @@ function main() {
       command: getPnpmCommand(),
       args: ['--version'],
       hint: '同步 openapi-client 时需要',
-    }),
-    checkOptionalTool({
-      name: 'psql',
-      command: 'psql',
-      args: ['--version'],
-      hint: '本地命令行管理 PostgreSQL 时需要',
     }),
     checkOptionalTool({
       name: 'Docker',
