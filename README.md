@@ -44,15 +44,26 @@ createdb -h 127.0.0.1 -U postgres spring_boot_template_test
 
 用户接口测试会在每条用例开始前清空 `public.test_user` 表数据，涉及表结构变更的用例会在结束后通过 Flyway 重建 schema。请使用专用测试库，库名须为 `test` 或以 `spring_boot_template_test` 开头。同一个测试库一次只运行一轮测试。
 
+## 常用脚本
+
+`scripts/` 下提供零外部依赖的 Node.js（`.mjs`）辅助脚本，跨平台支持 macOS / Linux / Windows（均支持 `--help` 查看参数）：
+
+| 脚本 | 说明 |
+| --- | --- |
+| `node scripts/doctor.mjs` | 检查本地开发工具版本（JDK 21、Node、pnpm、psql、Docker），不连接数据库 |
+| `node scripts/format.mjs` | 仅对 Git 新增或修改的 `.java` 文件应用 Spotless（支持 `--staged`、`--all`） |
+| `node scripts/check.mjs` | 执行后端校验门禁（封装 `./mvnw verify`，支持透传 Maven 参数） |
+| `node scripts/sync-openapi-client.mjs` | 同步并类型校验 `openapi-client`（支持 `--check`；本机服务未启动时自动临时启停后端） |
+
 ## 同步 OpenAPI 客户端
 
-后端接口变更后，确保本地服务已启动，在仓库根目录执行：
+后端接口变更后，在仓库根目录执行：
 
 ```sh
-./scripts/sync-openapi-client.sh
+node scripts/sync-openapi-client.mjs
 ```
 
-脚本会检查 OpenAPI 文档可达性（默认 `http://localhost:8080/v3/api-docs`，可通过 `OPENAPI_SCHEMA_URL` 覆盖），重新生成 `openapi-client/src/services/` 下的 TypeScript 客户端代码，并执行 `tsc --noEmit` 类型校验。
+脚本会优先探测 `OPENAPI_SCHEMA_URL`（默认 `http://localhost:8080/v3/api-docs`）；若目标为本机地址且服务未运行，将自动在随机端口临时拉起后端并等待 `/actuator/health` 就绪，完成后自动停服。生成前会清理 `openapi-client/src/services/api/` 旧文件、按需安装依赖，并执行 `tsc --noEmit` 类型校验；CI 中可加 `--check` 校验客户端无未提交变更。
 
 ## Docker 打包与 Compose 启动
 

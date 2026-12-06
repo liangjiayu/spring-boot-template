@@ -66,7 +66,7 @@ spring-boot-template/
 ├── .vscode/               # VS Code 调试与推荐插件配置
 ├── docs/                  # 工程规范与架构文档
 ├── openapi-client/        # 基于 OpenAPI 自动生成的 TypeScript 客户端
-├── scripts/               # 跨工具自动化脚本（如 sync-openapi-client.sh）
+├── scripts/               # 跨工具自动化脚本（format / check / sync-openapi-client / doctor）
 ├── src/                   # Spring Boot 源码、资源与集成测试
 ├── .dockerignore
 ├── .editorconfig
@@ -134,7 +134,7 @@ src/main/java/com/example/app/
 ### 工程化
 
 - [x] 新增 `compose.yaml`（`app` + `postgres`）、多阶段 `Dockerfile`、`.dockerignore` 与 `.env.example`
-- [x] 新增 `.editorconfig`、`.vscode/extensions.json` 与 `scripts/sync-openapi-client.sh`
+- [x] 新增 `.editorconfig`、`.vscode/extensions.json` 与 `scripts/` 辅助脚本（`format.mjs`、`check.mjs`、`sync-openapi-client.mjs`、`doctor.mjs`）
 - [x] 更新 `README.md`，补齐启动、同步 SDK 与 Docker Compose 打包启动流程
 - [x] 清理 `pom.xml` 空标签，将 `spotless:check` 绑定到 `verify` 阶段，并在 `src/main` 编译期接入 Error Prone
 - [ ] （按需）新增 GitHub Actions CI（`.github/workflows/ci.yml`），自动运行 `./mvnw verify`
