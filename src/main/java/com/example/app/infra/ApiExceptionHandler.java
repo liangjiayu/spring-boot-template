@@ -78,7 +78,9 @@ public class ApiExceptionHandler {
     if (code >= 500) {
       log.error("Request failed: {} {}", request.getMethod(), request.getRequestURI(), ex);
     }
-    return error(code, ex.getReason());
+    String reason = ex.getReason();
+    return error(
+        code, reason != null && !reason.isBlank() ? reason : ex.getStatusCode().toString());
   }
 
   @ExceptionHandler(NoResourceFoundException.class)

@@ -23,8 +23,7 @@ public class UserController {
   @GetMapping
   public PageResponse<UserResponse> getUserList(
       @ParameterObject @Valid PageQuery pageQuery,
-      @Parameter(description = "用户名模糊筛选（区分大小写）", example = "alice")
-          @RequestParam(required = false)
+      @Parameter(description = "用户名模糊筛选（区分大小写）", example = "alice") @RequestParam(required = false)
           String username) {
     return service.list(pageQuery, username);
   }

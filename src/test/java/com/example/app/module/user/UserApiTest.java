@@ -35,9 +35,7 @@ class UserApiTest extends HttpTestSupport {
     jdbc.execute("TRUNCATE TABLE public.test_user RESTART IDENTITY");
   }
 
-  /**
-   * 验证创建用户时返回提交的字段、生成的 ID 和有效时间戳，且查询结果与创建响应一致。
-   */
+  /** 验证创建用户时返回提交的字段、生成的 ID 和有效时间戳，且查询结果与创建响应一致。 */
   @Test
   void createsUserAndReturnsPersistedValues() throws Exception {
     var created = expectJson(200, request("POST", USERS, ALICE_WITH_DETAILS));
@@ -51,9 +49,7 @@ class UserApiTest extends HttpTestSupport {
     assertEquals(created, getUser(created.path("id").asLong()));
   }
 
-  /**
-   * 用用户名逆序创建的两条记录验证默认分页按 ID 升序返回，且未填写的可选字段为 null。
-   */
+  /** 用用户名逆序创建的两条记录验证默认分页按 ID 升序返回，且未填写的可选字段为 null。 */
   @Test
   void listsUsersByAscendingId() throws Exception {
     long first = createUser("{\"username\":\"zoe\"}");
@@ -74,9 +70,7 @@ class UserApiTest extends HttpTestSupport {
     }
   }
 
-  /**
-   * 验证分页参数控制当前页数据与总数，超出总页数时返回空列表并保留准确总数。
-   */
+  /** 验证分页参数控制当前页数据与总数，超出总页数时返回空列表并保留准确总数。 */
   @Test
   void paginatesUsersByPageAndSize() throws Exception {
     long first = createUser("{\"username\":\"zoe\"}");
@@ -106,9 +100,7 @@ class UserApiTest extends HttpTestSupport {
     assertEquals(0, emptyPage.path("items").size());
   }
 
-  /**
-   * 验证用户名筛选支持去空格、空串忽略、区分大小写包含匹配、通配符转义，以及与分页组合查询。
-   */
+  /** 验证用户名筛选支持去空格、空串忽略、区分大小写包含匹配、通配符转义，以及与分页组合查询。 */
   @Test
   void filtersUsersByCaseSensitiveUsernameAndEscapesWildcards() throws Exception {
     long aliceId = createUser("{\"username\":\"alice\"}");
@@ -143,9 +135,7 @@ class UserApiTest extends HttpTestSupport {
     assertEquals(escapedSlashId, slashMatch.path("items").get(0).path("id").asLong());
   }
 
-  /**
-   * 验证分页参数小于 1 或类型非法时返回 400 和对应错误消息。
-   */
+  /** 验证分页参数小于 1 或类型非法时返回 400 和对应错误消息。 */
   @Test
   void validatesPaginationQueryParameters() throws Exception {
     assertError(400, "页码不能小于 1", request("GET", USERS + "?page=0"));
@@ -156,9 +146,7 @@ class UserApiTest extends HttpTestSupport {
     assertError(400, "请求格式或参数类型错误", request("GET", USERS + "?size=bad"));
   }
 
-  /**
-   * 验证 PUT 在省略可选字段或传 null 时清空字段，且重复提交相同内容时保留首次更新后的数据和时间戳。
-   */
+  /** 验证 PUT 在省略可选字段或传 null 时清空字段，且重复提交相同内容时保留首次更新后的数据和时间戳。 */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -182,9 +170,7 @@ class UserApiTest extends HttpTestSupport {
     assertEquals(updated, getUser(id));
   }
 
-  /**
-   * 验证删除接口返回 true，且随后查询、更新或再次删除同一用户均返回 400 和「用户不存在」。
-   */
+  /** 验证删除接口返回 true，且随后查询、更新或再次删除同一用户均返回 400 和「用户不存在」。 */
   @Test
   void deletesUserAndReportsMissingRecord() throws Exception {
     long id = createUser("{\"username\":\"alice\"}");
@@ -198,9 +184,7 @@ class UserApiTest extends HttpTestSupport {
     assertError(400, "用户不存在", request("DELETE", path));
   }
 
-  /**
-   * 验证用户可保留自己的用户名，创建或更新时使用他人的用户名会返回 400，且失败的更新保留原值。
-   */
+  /** 验证用户可保留自己的用户名，创建或更新时使用他人的用户名会返回 400，且失败的更新保留原值。 */
   @Test
   void rejectsDuplicateUsernamesOnCreateAndUpdate() throws Exception {
     String alice = "{\"username\":\"alice\"}";
@@ -213,9 +197,7 @@ class UserApiTest extends HttpTestSupport {
     assertEquals("bob", getUser(bobId).path("username").asString());
   }
 
-  /**
-   * 验证创建和更新用户时都允许使用其他用户已登记的邮箱。
-   */
+  /** 验证创建和更新用户时都允许使用其他用户已登记的邮箱。 */
   @Test
   void allowsUsersToShareAnEmailAddress() throws Exception {
     createUser("{\"username\":\"alice\",\"email\":\"shared@example.com\"}");
@@ -233,9 +215,7 @@ class UserApiTest extends HttpTestSupport {
     assertEquals("shared@example.com", updated.path("email").asString());
   }
 
-  /**
-   * 验证创建和更新采用相同的字段校验，且更新时先校验请求再检查用户是否存在。
-   */
+  /** 验证创建和更新采用相同的字段校验，且更新时先校验请求再检查用户是否存在。 */
   @ParameterizedTest
   @MethodSource("invalidUserRequests")
   void validatesCreateAndUpdateRequests(String body, String message) throws Exception {
@@ -253,9 +233,7 @@ class UserApiTest extends HttpTestSupport {
         Arguments.of("{\"username\":\"alice\",\"email\":\"\"}", "邮箱格式不正确"));
   }
 
-  /**
-   * 验证用户名缺失且邮箱格式错误时，400 响应只返回其中任一字段的错误消息。
-   */
+  /** 验证用户名缺失且邮箱格式错误时，400 响应只返回其中任一字段的错误消息。 */
   @Test
   void returnsOneFieldMessageForMultipleValidationErrors() throws Exception {
     var error = expectJson(400, request("POST", USERS, "{\"email\":\"invalid\"}"));
@@ -265,9 +243,7 @@ class UserApiTest extends HttpTestSupport {
     assertEquals(2, error.size());
   }
 
-  /**
-   * 验证 JSON 语法错误、请求体字段类型错误和路径参数类型错误均返回相同的 400 响应。
-   */
+  /** 验证 JSON 语法错误、请求体字段类型错误和路径参数类型错误均返回相同的 400 响应。 */
   @Test
   void reportsMalformedJsonAndInvalidParameterTypes() throws Exception {
     String message = "请求格式或参数类型错误";
@@ -276,17 +252,13 @@ class UserApiTest extends HttpTestSupport {
     assertError(400, message, request("GET", USERS + "/invalid"));
   }
 
-  /**
-   * 验证访问未注册的用户接口路径时返回 404 和「请求路径不存在」。
-   */
+  /** 验证访问未注册的用户接口路径时返回 404 和「请求路径不存在」。 */
   @Test
   void returnsNotFoundForAnUnmappedApiPath() throws Exception {
     assertError(404, "请求路径不存在", request("GET", USERS + "/unmapped/path"));
   }
 
-  /**
-   * 用临时添加的年龄唯一约束触发数据库异常，验证接口返回 400 和「数据不符合约束」。
-   */
+  /** 用临时添加的年龄唯一约束触发数据库异常，验证接口返回 400 和「数据不符合约束」。 */
   @Test
   void reportsDatabaseConstraintViolations() throws Exception {
     try {
@@ -299,9 +271,7 @@ class UserApiTest extends HttpTestSupport {
     }
   }
 
-  /**
-   * 通过重命名用户名列使查询失败，验证接口只返回通用的 500 错误消息。
-   */
+  /** 通过重命名用户名列使查询失败，验证接口只返回通用的 500 错误消息。 */
   @Test
   void hidesUnexpectedDatabaseErrorDetails() throws Exception {
     try {

@@ -17,7 +17,7 @@
 | 接口文档与 SDK | springdoc-openapi + `@umijs/openapi` | 已有 | 服务端代码即唯一契约源，自动生成 TS 客户端 |
 | 健康检查 | Spring Boot Actuator | 已有 | 仅暴露 `/actuator/health`（liveness/readiness） |
 | 日志与链路 | SLF4J + Logback + `RequestIdFilter`（MDC） | 已有 | 串联单次请求日志，生产按需切 JSON 格式 |
-| 代码规范 | Spotless + google-java-format | 已有 | 建议绑定到 Maven `verify` 阶段 |
+| 代码规范与检查 | Spotless + google-java-format + Error Prone | 已有 | `spotless:check` 已绑定 `verify`；Error Prone 仅作用于 `src/main` 编译期 |
 | 测试 | Spring Boot Test（+ 可选 Testcontainers） | 已有 | 以真实 PostgreSQL 集成测试为主 |
 | 认证鉴权 | Spring Security（Session / JWT / OAuth2） | 按需引入 | 依赖具体业务形态，基座阶段不预埋 |
 | 缓存与异步 | Caffeine / `@Async` → Redis / MQ | 按需引入 | 单机能力优先，量级上来再上分布式中间件 |
@@ -110,8 +110,9 @@ src/main/java/com/example/app/
 
 ### 4. 代码质量与 CI 门禁
 
-- **格式化门禁**：沿用 Spotless + google-java-format，将 `spotless:check` 绑定到 Maven `verify` 阶段，使 `./mvnw verify` 统一覆盖编译、格式校验与测试。
-- **CI 流水线**：通过 GitHub Actions 在 PR 与主分支自动执行 `./mvnw verify`，并在接口变更时校验前端 OpenAPI SDK 是否同步。
+- **格式化门禁**：沿用 Spotless + `google-java-format`，并将 `spotless:check` 绑定到 Maven `verify` 阶段，使 `./mvnw verify` 统一覆盖编译、静态检查、测试与格式校验。
+- **编译期静态检查**：在 `maven-compiler-plugin` 的 `default-compile` 阶段启用 **Error Prone**（默认规则，仅作用于 `src/main`，测试代码保持无额外约束），零注解侵入即可在编译期拦截常见逻辑隐患。
+- **CI 流水线**：后续按需通过 GitHub Actions 在 PR 与主分支自动执行 `./mvnw verify`，并在接口变更时校验前端 OpenAPI SDK 是否同步。
 
 ### 5. 本地开发与交付打包
 
@@ -135,6 +136,6 @@ src/main/java/com/example/app/
 - [x] 新增 `compose.yaml`（`app` + `postgres`）、多阶段 `Dockerfile`、`.dockerignore` 与 `.env.example`
 - [x] 新增 `.editorconfig`、`.vscode/extensions.json` 与 `scripts/sync-openapi-client.sh`
 - [x] 更新 `README.md`，补齐启动、同步 SDK 与 Docker Compose 打包启动流程
-- [ ] 清理 `pom.xml` 空标签，将 `spotless:check` 绑定到 `verify` 阶段
+- [x] 清理 `pom.xml` 空标签，将 `spotless:check` 绑定到 `verify` 阶段，并在 `src/main` 编译期接入 Error Prone
 - [ ] （按需）新增 GitHub Actions CI（`.github/workflows/ci.yml`），自动运行 `./mvnw verify`
 - [ ] （可选）集成测试改用 Testcontainers，实现零手工建库
