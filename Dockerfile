@@ -5,8 +5,8 @@ COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
 RUN ./mvnw dependency:go-offline -B
 
-COPY src/ src/
-RUN ./mvnw package -DskipTests -B \
+COPY src/main/ src/main/
+RUN ./mvnw package -Dmaven.test.skip=true -B \
   && find target -maxdepth 1 -name '*.jar' ! -name '*.original' -exec cp {} /workspace/app.jar \;
 
 FROM eclipse-temurin:21-jre-alpine

@@ -70,7 +70,6 @@ spring-boot-template/
 ├── src/                   # Spring Boot 源码、资源与集成测试
 ├── .dockerignore
 ├── .editorconfig
-├── .env.example           # 环境变量说明模板
 ├── compose.yaml           # 容器化一键启动（app + postgres）
 ├── Dockerfile             # 多阶段构建镜像
 ├── AGENTS.md
@@ -97,7 +96,7 @@ src/main/java/com/example/app/
 
 ### 2. 配置与环境管理
 
-- **环境变量优先**：数据库连接、第三方密钥等环境差异通过环境变量注入，仓库可提供 `.env.example` 作为配置说明。
+- **环境变量优先**：以 `application.yaml` 作为主配置并提供安全默认值，数据库连接、第三方密钥等环境差异通过外部环境变量按需覆盖（暂不预置 `.env.example`，待出现必填密钥时再补充）。
 - **单一安全默认配置，按需拆 Profile**：当前阶段保持单一 `application.yaml` 并以生产安全值为默认（`open-in-view: false`、`ddl-auto: validate`、仅暴露 `health`），测试使用 `application-test.yaml`；待后续出现多项环境差异时，再按需拆分 `application-dev.yaml` / `application-prod.yaml`。
 - **CORS 按需配置**：本地开发代理或生产同域反代场景无需后端配置 CORS；仅当存在独立域名浏览器直连 API 时，再新增基于环境变量的 `CorsConfig`（接入 Spring Security 后统一走 `CorsConfigurationSource`）。
 
@@ -133,7 +132,7 @@ src/main/java/com/example/app/
 
 ### 工程化
 
-- [x] 新增 `compose.yaml`（`app` + `postgres`）、多阶段 `Dockerfile`、`.dockerignore` 与 `.env.example`
+- [x] 新增 `compose.yaml`（`app` + `postgres`）、多阶段 `Dockerfile` 与 `.dockerignore`
 - [x] 新增 `.editorconfig`、`.vscode/extensions.json` 与 `scripts/` 辅助脚本（`format.mjs`、`check.mjs`、`sync-openapi-client.mjs`、`doctor.mjs`）
 - [x] 更新 `README.md`，补齐启动、同步 SDK 与 Docker Compose 打包启动流程
 - [x] 清理 `pom.xml` 空标签，将 `spotless:check` 绑定到 `verify` 阶段，并在 `src/main` 编译期接入 Error Prone

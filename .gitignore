@@ -20,7 +20,6 @@ coverage/
 ### Env & Local Config ###
 .env
 .env.*
-!.env.example
 application-local.*
 
 ### Logs & JVM Dumps ###

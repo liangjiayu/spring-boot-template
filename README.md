@@ -20,7 +20,7 @@
 createdb -h localhost -U postgres spring_boot_template
 ```
 
-应用启动时会通过 Flyway 自动执行 `src/main/resources/db/migration/` 下的迁移脚本。默认连接配置见 `.env.example`，需要覆盖时在启动环境中设置 `DB_URL`、`DB_USERNAME` 和 `DB_PASSWORD`。VS Code 启动调试时会继承编辑器进程的环境变量。
+应用启动时会通过 Flyway 自动执行 `src/main/resources/db/migration/` 下的迁移脚本。默认连接配置见 `src/main/resources/application.yaml`，需要覆盖时在启动环境中设置 `DB_URL`、`DB_USERNAME` 和 `DB_PASSWORD`。VS Code 启动调试时会继承编辑器进程的环境变量。
 
 ### VS Code
 

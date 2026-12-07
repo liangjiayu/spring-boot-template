@@ -7,6 +7,7 @@
 .env
 .env.*
 target
+src/test
 docs
 openapi-client
 scripts
