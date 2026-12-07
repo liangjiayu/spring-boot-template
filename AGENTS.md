@@ -1,8 +1,10 @@
 # 开发规范
 
-- Java 改动完成后，运行 `node scripts/format.mjs` 仅对 `src/` 下本次新增或修改的文件应用 Spotless 和 google-java-format（支持 `--all`），再运行相关编译或测试；完整后端收尾验证运行 `node scripts/check.mjs`（封装 `./mvnw verify`，覆盖 Error Prone 编译期检查、测试与 `spotless:check`）。
-- 后端接口变更且需要验证或更新客户端时，运行 `node scripts/sync-openapi-client.mjs`（本机服务未启动时会自动临时启停后端，完成生成与类型校验）。
-- 验证功能需要启动或重启本地服务时，直接使用 `./mvnw spring-boot:run`，无需确认。
+- 非后端变更（文档、注释、无关脚本）不跑 Java 格式化与校验
+- Java 改动完成后，先运行 `node scripts/format.mjs` 格式化变更文件，再运行校验
+- 局部改动运行 `node scripts/check.mjs --fast`（可透传 `-Dtest=...`）
+- 较大改动（跨模块、公共基础层、数据库迁移、依赖/配置或新功能）运行 `node scripts/check.mjs`
+- 验证需启停本地服务时，直接用 `./mvnw spring-boot:run`，无需确认
 
 ## 提交规范
 

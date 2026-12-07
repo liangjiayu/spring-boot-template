@@ -52,7 +52,7 @@ createdb -h 127.0.0.1 -U postgres spring_boot_template_test
 | --- | --- |
 | `node scripts/doctor.mjs` | 检查本地开发工具版本（JDK 21、Node、pnpm、Docker），不连接数据库 |
 | `node scripts/format.mjs` | 仅对 `src/` 下 Git 新增或修改的 `.java` 文件应用 Spotless（支持 `--all`） |
-| `node scripts/check.mjs` | 执行后端校验门禁（封装 `./mvnw verify`，支持透传 Maven 参数） |
+| `node scripts/check.mjs` | 执行后端只读校验门禁（默认 `./mvnw verify`，支持 `--fast` 及透传 Maven 参数） |
 | `node scripts/sync-openapi-client.mjs` | 生成并类型校验 `openapi-client`（本机服务未启动时自动临时启停后端） |
 
 ## 同步 OpenAPI 客户端
