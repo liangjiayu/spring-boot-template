@@ -8,7 +8,7 @@
 
 | 类别 | 推荐选型 | 状态 | 说明与取舍 |
 | --- | --- | --- | --- |
-| 运行时与框架 | Java 21 + Spring Boot 4.1.2 + Spring MVC | 已有 | 配合 Virtual Threads，不引入 WebFlux |
+| 运行时与框架 | Java 21 + Spring Boot 4.1.2 + Spring MVC | 已有 | 不引入 WebFlux，Virtual Threads 按需开启 |
 | 语言与映射 | 纯 Java 21 `record` | 已有 | 不引入 Lombok、MapStruct，保持编译链路干净 |
 | 数据库 | PostgreSQL | 已有 | 覆盖关系数据、JSONB 与基础全文检索，暂不引入 NoSQL |
 | 数据访问 | Spring Data JPA + Spring JDBC（`JdbcClient`） | 已有 | 常规 CRUD 用 JPA，复杂查询/批量写用 `JdbcClient` |
@@ -25,7 +25,7 @@
 
 ### 1. 核心框架与语言特性
 
-- **Web 框架**：坚持 **Spring MVC（Servlet）** + **Java 21 Virtual Threads**（`spring.threads.virtual.enabled=true`），兼顾编程直观性与高并发 I/O，不引入 WebFlux。
+- **Web 框架**：坚持 **Spring MVC（Servlet）**，不引入 WebFlux；后续有高并发 I/O 场景时可按需开启 **Java 21 Virtual Threads**（`spring.threads.virtual.enabled=true`）。
 - **代码风格**：使用纯 **Java 21 `record`** 定义 DTO 与配置绑定，**不引入 Lombok 和 MapStruct**，保持编译链路干净、与 IDE 和 Spotless 零冲突。
 
 ### 2. 数据持久层
@@ -88,7 +88,6 @@ src/main/java/com/example/app/
     └── <feature>/
 ```
 
-- **最小可见性**：特性包内的 Entity、Repository、Service 优先使用 package-private（默认包可见），减少跨模块耦合。
 - **统一响应边界**：
   - 成功响应直接返回业务 DTO（不强行包裹通用外层信封），保持 OpenAPI 与前端 TS 类型简洁。
   - 异常统一由 `ApiExceptionHandler` 处理，支持自定义 HTTP 状态码并透出 `requestId`。

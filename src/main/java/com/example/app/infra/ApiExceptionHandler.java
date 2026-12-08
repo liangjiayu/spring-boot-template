@@ -67,7 +67,9 @@ public class ApiExceptionHandler {
   }
 
   @ExceptionHandler(DataIntegrityViolationException.class)
-  public ResponseEntity<ApiErrorResponse> dataIntegrity() {
+  public ResponseEntity<ApiErrorResponse> dataIntegrity(
+      DataIntegrityViolationException ex, HttpServletRequest request) {
+    log.warn("Data integrity violation: {} {}", request.getMethod(), request.getRequestURI(), ex);
     return error(400, "数据不符合约束");
   }
 

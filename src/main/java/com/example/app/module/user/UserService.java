@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 @Service
+@Transactional(readOnly = true)
 public class UserService {
   private final UserRepository repository;
 
@@ -32,6 +33,7 @@ public class UserService {
     return repository.findById(id).map(UserEntity::toResponse).orElseThrow(this::notFound);
   }
 
+  @Transactional
   public UserResponse create(UserRequest request) {
     if (repository.existsByUsername(request.username())) {
       throw new ApiException("用户名已存在");

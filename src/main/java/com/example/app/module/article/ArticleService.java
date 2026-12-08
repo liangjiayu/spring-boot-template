@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional(readOnly = true)
 public class ArticleService {
   private final ArticleRepository repository;
 
@@ -30,6 +31,7 @@ public class ArticleService {
     return repository.findById(id).map(ArticleEntity::toResponse).orElseThrow(this::notFound);
   }
 
+  @Transactional
   public ArticleResponse create(CreateArticleRequest request) {
     if (repository.existsBySlug(request.slug())) {
       throw new ApiException("文章标识已存在");
