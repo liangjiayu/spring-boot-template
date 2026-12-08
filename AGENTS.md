@@ -1,9 +1,7 @@
 # 开发规范
 
 - 非后端变更（文档、注释、无关脚本）不跑 Java 格式化与校验
-- Java 改动完成后，先运行 `node scripts/format.mjs` 格式化变更文件，再运行校验
-- 局部改动运行 `node scripts/check.mjs --fast`（可透传 `-Dtest=...`）
-- 较大改动（跨模块、公共基础层、数据库迁移、依赖/配置或新功能）运行 `node scripts/check.mjs`
+- Java 改动完成后，先运行 `node scripts/format.mjs` 格式化变更文件，再运行 `node scripts/check.mjs` 校验
 - 验证需启停本地服务时，直接用 `./mvnw spring-boot:run`，无需确认
 
 ## 提交规范
