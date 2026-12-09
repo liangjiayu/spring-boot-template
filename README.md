@@ -59,7 +59,21 @@ createdb -h 127.0.0.1 -U postgres spring_boot_template_test
 
 测试配置见 [application-test.yaml](src/test/resources/application-test.yaml)，支持通过 `TEST_DB_URL`、`TEST_DB_USERNAME`、`TEST_DB_PASSWORD` 覆盖。为防止误清数据，测试启动时会执行 Flyway 重建并校验库名必须为 `test` 或以 `spring_boot_template_test` 开头；同一测试库请勿并发执行多轮测试。
 
-## 常用脚本
+## 常用命令
+
+### Maven 命令
+
+以下为常用 Java / Maven 命令（Windows 请将 `./mvnw` 替换为 `mvnw.cmd`）：
+
+| 命令 | 说明 |
+| --- | --- |
+| `./mvnw spring-boot:run` | 启动本地开发服务 |
+| `./mvnw compile` | 编译代码（含 Error Prone 检查，运行中可触发 DevTools 热重启） |
+| `./mvnw test` | 运行集成测试（支持 `-Dtest=ArticleApiTest` 指定单个测试） |
+| `./mvnw package` | 打包可执行 JAR 到 `target/`（可加 `-DskipTests` 跳过测试） |
+| `./mvnw clean` | 清理 `target/` 构建产物 |
+
+### 辅助脚本
 
 `scripts/` 下提供零外部依赖的跨平台脚本（均支持 `--help`）：
 
