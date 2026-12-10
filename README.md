@@ -53,7 +53,7 @@ createdb -h localhost -U postgres spring_boot_template
 首次运行前创建专用测试库，随后执行测试：
 
 ```sh
-createdb -h 127.0.0.1 -U postgres spring_boot_template_test
+createdb -h localhost -U postgres spring_boot_template_test
 ./mvnw test
 ```
 
@@ -79,7 +79,7 @@ createdb -h 127.0.0.1 -U postgres spring_boot_template_test
 
 | 命令 | 说明 |
 | --- | --- |
-| `node scripts/doctor.mjs` | 检查本地 JDK 21、Node、pnpm、Docker 版本 |
+| `node scripts/doctor.mjs` | 检查本地 JDK 21、PostgreSQL、Node、pnpm、Docker 版本 |
 | `node scripts/format.mjs` | 格式化 `src/` 下 Git 变更的 Java 文件（支持 `--all` 全量格式化） |
 | `node scripts/check.mjs` | 执行后端校验 `./mvnw verify`（Error Prone、测试、Spotless 检查） |
 | `node scripts/sync-openapi-client.mjs` | 生成并类型校验 `openapi-client`（后端未启动时自动临时启停） |

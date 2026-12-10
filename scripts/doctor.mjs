@@ -9,7 +9,7 @@ const MIN_NODE_MAJOR = 18;
 function printHelp() {
   console.log(`用法: node scripts/doctor.mjs
 
-检查本地开发工具版本（JDK ${REQUIRED_JDK_MAJOR}、Node、pnpm、Docker），不连接数据库。
+检查本地开发工具版本（JDK ${REQUIRED_JDK_MAJOR}、PostgreSQL、Node、pnpm、Docker），不连接数据库。
 
 选项:
   -h, --help  显示帮助信息`);
@@ -67,6 +67,23 @@ function checkJdk() {
   };
 }
 
+function checkPostgreSql() {
+  const result = captureCommand('psql', ['--version']);
+  if (result.error || result.status !== 0) {
+    return {
+      name: 'PostgreSQL',
+      status: 'FAIL',
+      detail: '未检测到 psql 命令，请安装 PostgreSQL 并确保 psql 在 PATH 中',
+    };
+  }
+  const output = `${result.stdout || ''}\n${result.stderr || ''}`;
+  return {
+    name: 'PostgreSQL',
+    status: 'OK',
+    detail: firstNonEmptyLine(output) || '已安装',
+  };
+}
+
 function checkNode() {
   const version = process.versions.node;
   const major = Number(version.split('.')[0]);
@@ -115,6 +132,7 @@ function main() {
 
   const results = [
     checkJdk(),
+    checkPostgreSql(),
     checkNode(),
     checkOptionalTool({
       name: 'pnpm',
@@ -130,12 +148,13 @@ function main() {
     }),
   ];
 
+  const labelWidth = Math.max(...results.map((item) => item.name.length));
   let failCount = 0;
   let warnCount = 0;
 
   for (const item of results) {
     const tag = `[${item.status}]`.padEnd(6);
-    const label = item.name.padEnd(7);
+    const label = item.name.padEnd(labelWidth);
     console.log(`${tag} ${label} ${item.detail}`);
     if (item.status === 'FAIL') {
       failCount += 1;
