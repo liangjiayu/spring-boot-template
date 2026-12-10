@@ -3,8 +3,8 @@ package com.example.app.module.user;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.example.app.support.HttpTestSupport;
-import java.net.http.HttpResponse;
 import java.time.OffsetDateTime;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,7 +16,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 
 @Execution(ExecutionMode.SAME_THREAD)
@@ -26,13 +25,11 @@ class UserApiTest extends HttpTestSupport {
   private static final String ALICE_WITH_DETAILS =
       "{\"username\":\"alice\",\"email\":\"alice@example.com\",\"age\":20}";
 
-  @Autowired private JdbcTemplate jdbc;
   @Autowired private Flyway flyway;
 
   @BeforeEach
   void resetUserTable() {
-    assertDisposableTestDatabase();
-    jdbc.execute("TRUNCATE TABLE public.test_user RESTART IDENTITY");
+    truncateTables("public.test_user");
   }
 
   /** 验证创建用户时返回提交的字段、生成的 ID 和有效时间戳，且查询结果与创建响应一致。 */
@@ -135,13 +132,14 @@ class UserApiTest extends HttpTestSupport {
     assertEquals(escapedSlashId, slashMatch.path("items").get(0).path("id").asLong());
   }
 
-  /** 验证分页参数小于 1 或类型非法时返回 400 和对应错误消息。 */
+  /** 验证分页参数超出范围或类型非法时返回 400 和对应错误消息。 */
   @Test
   void validatesPaginationQueryParameters() throws Exception {
     assertError(400, "页码不能小于 1", request("GET", USERS + "?page=0"));
     assertError(400, "页码不能小于 1", request("GET", USERS + "?page=-1"));
     assertError(400, "每页条数不能小于 1", request("GET", USERS + "?size=0"));
     assertError(400, "每页条数不能小于 1", request("GET", USERS + "?size=-5"));
+    assertError(400, "每页条数不能超过 200", request("GET", USERS + "?size=201"));
     assertError(400, "请求格式或参数类型错误", request("GET", USERS + "?page=bad"));
     assertError(400, "请求格式或参数类型错误", request("GET", USERS + "?size=bad"));
   }
@@ -252,6 +250,17 @@ class UserApiTest extends HttpTestSupport {
     assertError(400, message, request("GET", USERS + "/invalid"));
   }
 
+  /** 验证不支持的 HTTP 方法、请求内容类型和响应格式统一返回 400，不误报 500。 */
+  @Test
+  void rejectsUnsupportedHttpMethodAndMediaTypes() throws Exception {
+    assertError(400, "请求方法不支持", request("PATCH", userPath(1), "{\"username\":\"alice\"}"));
+    assertError(
+        400,
+        "不支持的请求内容类型",
+        request("POST", USERS, "username=alice", Map.of("Content-Type", "text/plain")));
+    assertError(400, "不支持的响应格式", request("GET", USERS, null, Map.of("Accept", "application/xml")));
+  }
+
   /** 验证访问未注册的用户接口路径时返回 404 和「请求路径不存在」。 */
   @Test
   void returnsNotFoundForAnUnmappedApiPath() throws Exception {
@@ -283,14 +292,6 @@ class UserApiTest extends HttpTestSupport {
     }
   }
 
-  private void assertDisposableTestDatabase() {
-    String database = jdbc.queryForObject("SELECT current_database()", String.class);
-    assertTrue(
-        "test".equals(database)
-            || (database != null && database.startsWith("spring_boot_template_test")),
-        "Only disposable databases named test or spring_boot_template_test* are permitted");
-  }
-
   private void rebuildSchema() {
     assertDisposableTestDatabase();
     flyway.clean();
@@ -307,12 +308,5 @@ class UserApiTest extends HttpTestSupport {
 
   private JsonNode getUser(long id) throws Exception {
     return expectJson(200, request("GET", userPath(id)));
-  }
-
-  private void assertError(int status, String message, HttpResponse<String> response) {
-    var error = expectJson(status, response);
-    assertEquals(status, error.path("status").asInt());
-    assertEquals(message, error.path("message").asString());
-    assertEquals(2, error.size());
   }
 }

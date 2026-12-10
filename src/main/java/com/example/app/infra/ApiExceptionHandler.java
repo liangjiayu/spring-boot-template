@@ -3,16 +3,23 @@ package com.example.app.infra;
 import com.example.app.common.ApiErrorResponse;
 import com.example.app.common.ApiException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.util.StringUtils;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
@@ -56,6 +63,39 @@ public class ApiExceptionHandler {
   @ExceptionHandler(HandlerMethodValidationException.class)
   public ResponseEntity<ApiErrorResponse> methodValidation(HandlerMethodValidationException ex) {
     return validationError(ex.getAllErrors());
+  }
+
+  @ExceptionHandler(ConstraintViolationException.class)
+  public ResponseEntity<ApiErrorResponse> constraintViolation(ConstraintViolationException ex) {
+    String message =
+        ex.getConstraintViolations().stream()
+            .map(ConstraintViolation::getMessage)
+            .filter(StringUtils::hasText)
+            .findFirst()
+            .orElse("请求参数校验失败");
+    return error(400, message);
+  }
+
+  @ExceptionHandler(ServletRequestBindingException.class)
+  public ResponseEntity<ApiErrorResponse> missingBinding() {
+    return error(400, "缺少必要请求参数");
+  }
+
+  @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+  public ResponseEntity<ApiErrorResponse> methodNotAllowed() {
+    return error(400, "请求方法不支持");
+  }
+
+  @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+  public ResponseEntity<ApiErrorResponse> notAcceptable() {
+    return ResponseEntity.status(400)
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(new ApiErrorResponse(400, "不支持的响应格式"));
+  }
+
+  @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+  public ResponseEntity<ApiErrorResponse> unsupportedMediaType() {
+    return error(400, "不支持的请求内容类型");
   }
 
   @ExceptionHandler({

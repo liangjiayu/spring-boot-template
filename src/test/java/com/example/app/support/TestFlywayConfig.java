@@ -22,7 +22,7 @@ class TestFlywayConfig {
     };
   }
 
-  private static void assertDisposableTestDatabase(DataSource dataSource) {
+  static void assertDisposableTestDatabase(DataSource dataSource) {
     try (Connection connection = dataSource.getConnection();
         Statement statement = connection.createStatement();
         ResultSet resultSet = statement.executeQuery("SELECT current_database()")) {

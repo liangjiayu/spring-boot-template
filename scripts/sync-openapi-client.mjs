@@ -135,7 +135,7 @@ async function stopProcessTree(child) {
   }
 }
 
-async function startTempBackend(parsedUrl) {
+async function startTempBackend(parsedUrl, onSpawn) {
   const port = await getFreePort();
   const baseUrl = `http://127.0.0.1:${port}`;
   const healthUrl = `${baseUrl}/actuator/health`;
@@ -166,12 +166,21 @@ async function startTempBackend(parsedUrl) {
     stdio: ['ignore', 'pipe', 'pipe'],
     ...prepared.options,
   });
+  onSpawn?.(child);
 
+  let spawnError = null;
+  child.once('error', (error) => {
+    spawnError = error;
+  });
   child.stdout?.on('data', pushLogs);
   child.stderr?.on('data', pushLogs);
 
   const deadline = Date.now() + STARTUP_TIMEOUT_MS;
   while (Date.now() < deadline) {
+    if (spawnError) {
+      throw new Error(`启动临时后端服务失败: ${spawnError.message}`);
+    }
+
     if (child.exitCode !== null || child.signalCode !== null) {
       console.error('临时后端服务启动失败，最近日志如下：');
       if (recentLogs.length > 0) {
@@ -193,12 +202,25 @@ async function startTempBackend(parsedUrl) {
     await sleep(POLL_INTERVAL_MS);
   }
 
-  await stopProcessTree(child);
   console.error('等待临时后端服务就绪超时，最近日志如下：');
   if (recentLogs.length > 0) {
     console.error(recentLogs.join('\n'));
   }
   throw new Error(`临时后端服务在 ${STARTUP_TIMEOUT_MS / 1000}s 内未就绪`);
+}
+
+function runPnpmOrFail(args, options = {}) {
+  const result = runPnpm(args, { ...options, allowFailure: true });
+  if (result.error) {
+    console.error(`执行命令失败: ${getPnpmCommand()} (${result.error.message})`);
+    process.exitCode = 1;
+    return false;
+  }
+  if (result.status !== 0) {
+    process.exitCode = result.status ?? 1;
+    return false;
+  }
+  return true;
 }
 
 function ensurePnpmReady() {
@@ -240,16 +262,27 @@ async function main() {
 
   let effectiveSchemaUrl = configuredUrl;
   let tempBackend = null;
-  let cleaningUp = false;
+  let cleanupPromise = null;
 
-  const cleanup = async () => {
-    if (cleaningUp || !tempBackend) {
-      return;
+  const cleanup = () => {
+    if (cleanupPromise) {
+      return cleanupPromise;
     }
-    cleaningUp = true;
-    console.log('正在停止临时后端服务...');
-    await stopProcessTree(tempBackend);
-    tempBackend = null;
+    if (
+      !tempBackend ||
+      tempBackend.exitCode !== null ||
+      tempBackend.signalCode !== null
+    ) {
+      tempBackend = null;
+      return Promise.resolve();
+    }
+    const target = tempBackend;
+    cleanupPromise = (async () => {
+      console.log('正在停止临时后端服务...');
+      await stopProcessTree(target);
+      tempBackend = null;
+    })();
+    return cleanupPromise;
   };
 
   const handleSignal = (signal) => {
@@ -266,10 +299,12 @@ async function main() {
     if (!reachable) {
       if (!isLocalHostname(parsedUrl.hostname)) {
         console.error(`无法访问 OpenAPI 文档: ${effectiveSchemaUrl}`);
-        process.exit(1);
+        process.exitCode = 1;
+        return;
       }
-      const started = await startTempBackend(parsedUrl);
-      tempBackend = started.child;
+      const started = await startTempBackend(parsedUrl, (child) => {
+        tempBackend = child;
+      });
       effectiveSchemaUrl = started.schemaUrl;
     }
 
@@ -277,8 +312,10 @@ async function main() {
       ...process.env,
       OPENAPI_SCHEMA_URL: effectiveSchemaUrl,
     };
-    runPnpm(['--dir', CLIENT_DIR, 'generate'], { env: generateEnv });
-    runPnpm(['--dir', CLIENT_DIR, 'typecheck']);
+    if (!runPnpmOrFail(['--dir', CLIENT_DIR, 'generate'], { env: generateEnv })) {
+      return;
+    }
+    runPnpmOrFail(['--dir', CLIENT_DIR, 'typecheck']);
   } finally {
     process.off('SIGINT', handleSignal);
     process.off('SIGTERM', handleSignal);

@@ -3,7 +3,6 @@ package com.example.app.module.article;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.example.app.support.HttpTestSupport;
-import java.net.http.HttpResponse;
 import java.time.OffsetDateTime;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,8 +13,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 
 @Execution(ExecutionMode.SAME_THREAD)
@@ -26,12 +23,9 @@ class ArticleApiTest extends HttpTestSupport {
       "{\"slug\":\"spring-boot-guide\",\"title\":\"Spring Boot 模板实践\","
           + "\"summary\":\"介绍基础架构\",\"content\":\"文章正文内容\",\"status\":\"published\"}";
 
-  @Autowired private JdbcTemplate jdbc;
-
   @BeforeEach
   void resetArticleTable() {
-    assertDisposableTestDatabase();
-    jdbc.execute("TRUNCATE TABLE public.test_article RESTART IDENTITY");
+    truncateTables("public.test_article");
   }
 
   /** 验证创建文章时返回提交的字段、生成的 ID 和有效时间戳，且查询结果与创建响应一致。 */
@@ -117,13 +111,14 @@ class ArticleApiTest extends HttpTestSupport {
     assertEquals(0, emptyPage.path("items").size());
   }
 
-  /** 验证分页参数小于 1 或类型非法时返回 400 和对应错误消息。 */
+  /** 验证分页参数超出范围或类型非法时返回 400 和对应错误消息。 */
   @Test
   void validatesPaginationQueryParameters() throws Exception {
     assertError(400, "页码不能小于 1", request("GET", ARTICLES + "?page=0"));
     assertError(400, "页码不能小于 1", request("GET", ARTICLES + "?page=-1"));
     assertError(400, "每页条数不能小于 1", request("GET", ARTICLES + "?size=0"));
     assertError(400, "每页条数不能小于 1", request("GET", ARTICLES + "?size=-5"));
+    assertError(400, "每页条数不能超过 200", request("GET", ARTICLES + "?size=201"));
     assertError(400, "请求格式或参数类型错误", request("GET", ARTICLES + "?page=bad"));
     assertError(400, "请求格式或参数类型错误", request("GET", ARTICLES + "?size=bad"));
   }
@@ -317,14 +312,6 @@ class ArticleApiTest extends HttpTestSupport {
     assertError(400, message, request("GET", ARTICLES + "/invalid"));
   }
 
-  private void assertDisposableTestDatabase() {
-    String database = jdbc.queryForObject("SELECT current_database()", String.class);
-    assertTrue(
-        "test".equals(database)
-            || (database != null && database.startsWith("spring_boot_template_test")),
-        "Only disposable databases named test or spring_boot_template_test* are permitted");
-  }
-
   private static String articlePath(long id) {
     return ARTICLES + "/" + id;
   }
@@ -335,12 +322,5 @@ class ArticleApiTest extends HttpTestSupport {
 
   private JsonNode getArticle(long id) throws Exception {
     return expectJson(200, request("GET", articlePath(id)));
-  }
-
-  private void assertError(int status, String message, HttpResponse<String> response) {
-    var error = expectJson(status, response);
-    assertEquals(status, error.path("status").asInt());
-    assertEquals(message, error.path("message").asString());
-    assertEquals(2, error.size());
   }
 }
